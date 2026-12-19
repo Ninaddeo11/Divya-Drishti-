@@ -1,0 +1,134 @@
+.camLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 20px;
+  align-items: start;
+  margin-bottom: 20px;
+}
+.camera button,
+.filepick {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.camera button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.camera button[aria-pressed="true"] {
+  color: #31db98;
+}
+.filepick {
+  cursor: pointer;
+  position: relative;
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 10px;
+}
+.filepick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.preview {
+  position: relative;
+  border-radius: 14px;
+  background: #020914;
+  overflow: hidden;
+  outline: 1px solid #294460;
+}
+.preview video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.preview video:not([src]) {
+  min-height: 0;
+}
+.preview:has(.empty) {
+  aspect-ratio: 16/9;
+}
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: 12px;
+  color: #bcd7ee;
+}
+.zone,
+.detect {
+  position: absolute;
+  pointer-events: none;
+}
+.zone {
+  left: 29%;
+  right: 29%;
+  top: 50%;
+  bottom: 0;
+  border: 2px dashed #ffffff99;
+  border-bottom: none;
+}
+.detect {
+  border: 2px solid #38bdf8;
+  color: #38bdf8;
+}
+.detect.central {
+  border-color: #ffb337;
+  color: #ffb337;
+}
+.detect span {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  white-space: nowrap;
+  background: #071426ed;
+  font-weight: 700;
+  padding: 2px 6px;
+  font-size: 13px;
+}
+.camera aside {
+  overflow-wrap: anywhere;
+}
+.warn,
+.neutral {
+  padding: 15px;
+  font-size: 20px;
+  font-weight: 600;
+  border-radius: 8px;
+  background: #142942;
+}
+.warn,
+.camera [role="alert"] {
+  background: #492715;
+  color: #ffbd58;
+  padding: 14px;
+}
+.objectRow {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0;
+  text-transform: capitalize;
+}
+@media (max-width: 900px) {
+  .camLayout {
+    grid-template-columns: 1fr;
+  }
+  .empty h2 {
+    font-size: 17px;
+  }
+  .empty svg {
+    width: 28px;
+    height: 28px;
+  }
+  .camera .toolbar {
+    gap: 4px;
+  }
+}

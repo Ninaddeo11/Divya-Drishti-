@@ -1,0 +1,37 @@
+"""Run against a local production build with Playwright and Chrome."""
+
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel="chrome", args=["--enable-unsafe-swiftshader"])
+    page = browser.new_page(viewport={"width": 1360, "height": 860})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto("http://127.0.0.1:8000")
+    page.wait_for_selector(".hero .pin")
+    page.get_by_text("Explore risk map").click()
+    page.wait_for_selector(".details")
+    page.get_by_label("Corridor").select_option(index=1)
+    page.get_by_label("Corridor").select_option(index=0)
+    page.locator(".list button").first.click()
+    assert "P1-013" in page.locator(".details").inner_text()
+    page.locator(".details .gold").click()
+    page.get_by_text("Start approach").click()
+    page.wait_for_function(
+        "document.querySelector('.driver h1').textContent.includes('Caution')",
+        timeout=15000,
+    )
+    page.wait_for_function(
+        "document.querySelector('.driver h1').textContent.includes('Critical')",
+        timeout=15000,
+    )
+    page.set_viewport_size(dict(width=390, height=844))
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_text("Reports", exact=True).click()
+    for a in page.locator(".download").all():
+        with page.expect_download() as dl:
+            a.click()
+        assert dl.value.failure() is None
+    assert not errors, errors
+    print("Browser checks passed")
+    browser.close()

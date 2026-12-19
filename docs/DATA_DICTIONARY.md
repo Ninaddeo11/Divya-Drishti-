@@ -1,0 +1,4 @@
+# Segment fields
+id identifies a corridor and sequence. previous and next link ordered segments. geometry contains longitude and latitude. start, length, radius and synthetic black-spot distance use metres. heading is clockwise from north in degrees. deflection is the absolute sampled heading change. grade is signed percent in route direction. width uses metres. posted, dry, wet and advice use km/h. lit, night and rain are binary flags. exposure is a synthetic index from 0 to 100.
+
+components holds six scores out of 100. score is their weighted sum. band uses thresholds 30 and 55. prediction.probabilities is ordered by the four model classes. contributors gives signed class margin contributions, with magnitude determining order. Positive values increase the selected class margin. actions contains review prompts.

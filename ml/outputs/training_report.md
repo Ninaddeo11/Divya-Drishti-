@@ -1,0 +1,1 @@
+Grouped synthetic holdout, 960 examples. XGB5 accuracy 0.734, macro F1 0.752. Forest accuracy 0.727. No field validation.

@@ -1,0 +1,11 @@
+.venv
+.work
+.git
+frontend/node_modules
+frontend/dist
+*.db
+*.log
+*.tmp
+.env
+deliverables
+**/__pycache__
