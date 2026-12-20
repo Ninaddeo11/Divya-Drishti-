@@ -16,7 +16,7 @@
   cursor: default;
 }
 .camera button[aria-pressed="true"] {
-  color: #31db98;
+  color: #5fd39c;
 }
 .filepick {
   cursor: pointer;
@@ -37,10 +37,10 @@
 }
 .preview {
   position: relative;
-  border-radius: 14px;
-  background: #020914;
+  border-radius: 20px;
+  background: #120b0a;
   overflow: hidden;
-  outline: 1px solid #294460;
+  outline: 1px solid #4a3430;
 }
 .preview video {
   display: block;
@@ -61,7 +61,7 @@
   justify-items: center;
   text-align: center;
   padding: 12px;
-  color: #bcd7ee;
+  color: #d9c4a4;
 }
 .zone,
 .detect {
@@ -77,19 +77,19 @@
   border-bottom: none;
 }
 .detect {
-  border: 2px solid #38bdf8;
-  color: #38bdf8;
+  border: 2px solid #ffb52e;
+  color: #ffb52e;
 }
 .detect.central {
-  border-color: #ffb337;
-  color: #ffb337;
+  border-color: #ff6847;
+  color: #ff6847;
 }
 .detect span {
   position: absolute;
   bottom: 100%;
   left: -2px;
   white-space: nowrap;
-  background: #071426ed;
+  background: #1a1110ed; border-radius: 6px 6px 6px 0;
   font-weight: 700;
   padding: 2px 6px;
   font-size: 13px;
@@ -103,12 +103,12 @@
   font-size: 20px;
   font-weight: 600;
   border-radius: 8px;
-  background: #142942;
+  background: #2f2220; border-radius: 16px;
 }
 .warn,
 .camera [role="alert"] {
-  background: #492715;
-  color: #ffbd58;
+  background: #791b32;
+  color: #ffd28a;
   padding: 14px;
 }
 .objectRow {
@@ -143,5 +143,6 @@
 }
 .camera summary {
   cursor: pointer;
-  color: #38bdf8;
+  color: #ffb52e;
 }
+.empty h2 { font-size: clamp(1.3rem, 2.6vw, 2.1rem); color: var(--ivory); }

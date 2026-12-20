@@ -8,8 +8,8 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto("http://127.0.0.1:8000")
-    page.wait_for_selector(".hero .pin")
-    page.get_by_text("Explore risk map").click()
+    page.wait_for_selector(".hero .marker")
+    page.get_by_role("button", name="Experience the Platform").first.click()
     page.wait_for_selector(".details")
     page.get_by_label("Corridor").select_option(index=1)
     page.get_by_label("Corridor").select_option(index=0)
@@ -27,7 +27,8 @@ with sync_playwright() as p:
     )
     page.set_viewport_size(dict(width=390, height=844))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.get_by_text("Reports", exact=True).click()
+    page.get_by_role("button", name="Menu").click()
+    page.get_by_role("button", name="Reports", exact=True).click()
     for a in page.locator(".download").all():
         with page.expect_download() as dl:
             a.click()
