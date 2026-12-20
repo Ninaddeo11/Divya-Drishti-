@@ -1,26 +1,32 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "installCommand": "npm --prefix frontend ci --include=dev",
-  "buildCommand": "npm --prefix frontend run build",
-  "outputDirectory": "frontend/dist",
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 60,
-      "excludeFiles": "{frontend/**,node_modules/**,deliverables/**,docs/**,tests/**,scripts/**,ml/datasets/**,ml/models/*.pkl,ml/outputs/*.png,.work/**,.venv/**}"
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "fastapi",
+      "entrypoint": "api.index:app",
+      "functions": {
+        "api/index.py": {
+          "maxDuration": 60,
+          "excludeFiles": "{frontend/**,node_modules/**,deliverables/**,docs/**,tests/**,scripts/**,ml/datasets/**,ml/models/*.pkl,ml/outputs/*.png,.work/**,.venv/**}"
+        }
+      }
+    },
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite",
+      "rewrites": [
+        { "source": "/(.*)", "destination": "/index.html" }
+      ]
     }
   },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/index" },
-    { "source": "/docs", "destination": "/api/index" },
-    { "source": "/docs/:path*", "destination": "/api/index" },
-    { "source": "/redoc", "destination": "/api/index" },
-    { "source": "/openapi.json", "destination": "/api/index" },
-    { "source": "/authority/:path*", "destination": "/index.html" },
-    { "source": "/driver/:path*", "destination": "/index.html" },
-    { "source": "/intelligence/:path*", "destination": "/index.html" },
-    { "source": "/camera", "destination": "/index.html" },
-    { "source": "/about", "destination": "/index.html" }
+    { "source": "/api/:path*", "destination": { "service": "app" } },
+    { "source": "/docs", "destination": { "service": "app" } },
+    { "source": "/docs/:path*", "destination": { "service": "app" } },
+    { "source": "/redoc", "destination": { "service": "app" } },
+    { "source": "/openapi.json", "destination": { "service": "app" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
   ],
   "headers": [
     {
