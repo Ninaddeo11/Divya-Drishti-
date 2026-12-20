@@ -1,0 +1,4 @@
+yolo11n.onnx and yolo11s.onnx are exported from Ultralytics YOLO11 (https://github.com/ultralytics/ultralytics),
+pretrained on COCO 2017. Copyright Ultralytics. Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0):
+https://github.com/ultralytics/ultralytics/blob/main/LICENSE
+Exported unchanged to ONNX (opset 17, 640x640 input) for in-browser inference with ONNX Runtime Web.

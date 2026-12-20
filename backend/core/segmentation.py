@@ -65,6 +65,7 @@ def segments(coords, size=100):
             severity=severity,
             heading=angle(point(start), point(end)),
             deflection=round(abs((angle(a, b) - angle(b, c) + 180) % 360 - 180), 1),
+            apex_at=round(s, 1),
             event=[inverse(*p) for p in (a, b, c)] if r < 10000 else None,
             geometry=mapping(transform(substring(line, start, end), inverse, interleaved=False)),
         )
