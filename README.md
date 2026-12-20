@@ -44,10 +44,12 @@ Read data/data_sources.md and LICENSE. OpenStreetMap contributors supply ODbL ge
 To append an OSRM route, run .venv/Scripts/python -m backend.data.osm_ingestion 73.771,18.385 73.755,18.366 "Sinhagad approach" with new longitude,latitude pairs and a distinct name, then reseed and restart. The bundled district label and background data are Pune-specific. Update those before presenting a different district.
 
 ## Results
+The API loads the saved XGBoost model and feature metadata directly. Retraining is optional and requires a working scikit-learn installation. Windows Application Control blocked its compiled murmurhash module on the release machine. The bundled model was trained previously and its saved test confusion matrix was reproduced on 20 December 2026.
+
 Windows, SQLite, Python 3.14, Node 24. 30 automated tests passed. Two routes yielded 197 segments. With Car and Wet night on Sinhagad, choose P1-013. Estimated radius 84 m, dry 58 km/h, wet 43 km/h, score 85.5. Start approach at 75 km/h to see the 130 m warning threshold. These are calculated demo outputs. The grouped synthetic test of 960 rows yielded XGBoost accuracy 73.4%, macro F1 0.752 and Random Forest accuracy 72.7%. See ml/outputs. No field validation. Sparse geometry, stale weather, poor GPS heading and unmeasured friction can invalidate advice. Never use this prototype while driving.
 
 ## Demo and pitch links
-[Script](deliverables/demo_video_script.md) and [pitch](deliverables/Pitch_Deck.pdf). Google Drive video and public pitch links pending. Use the local ZIP and commands above. Regenerate the archive with .venv/Scripts/python scripts/package.py. Video is separate.
+[Captioned demo](deliverables/Demo.mp4), [script](deliverables/demo_video_script.md), [proposal](deliverables/Idea_Submission.pdf) and [pitch](deliverables/Pitch_Deck.pdf). Google Drive link pending. Regenerate the submission ZIP with .venv/Scripts/python scripts/package.py. It includes the demo and dashcam footage.
 
 ## Team
 The project brief supplies the concept and methodology. Contributor names and individual responsibilities await confirmation.

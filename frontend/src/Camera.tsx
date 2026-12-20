@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Camera as Lens, Film, Square, Volume2 } from "lucide-react";
 import type { ObjectDetector } from "@mediapipe/tasks-vision";
 import "./camera.css";
+import { labels } from "./labels";
 
 const base = "/assets/vision";
 const roadUsers = [
@@ -13,7 +14,23 @@ const roadUsers = [
   "truck",
   "dog",
   "cow",
+  "horse",
+  "sheep",
+  "cat",
+  "elephant",
+  "bear",
+  "zebra",
+  "giraffe",
+  "train",
 ];
+const roadDisplay = new Set([
+  ...roadUsers,
+  "traffic light",
+  "stop sign",
+  "fire hydrant",
+  "parking meter",
+  "bird",
+]);
 type Box = {
   name: string;
   score: number;
@@ -35,6 +52,12 @@ export function Camera() {
   const [voice, setVoice] = useState(false);
   const speak = useRef(false);
   const [error, setError] = useState("");
+  const [model, setModel] = useState("road");
+  const [threshold, setThreshold] = useState(30);
+  const [roadOnly, setRoadOnly] = useState(false);
+  const visible = boxes.filter(
+    (b) => (!roadOnly || roadDisplay.has(b.name)) && b.score >= threshold,
+  );
   useEffect(() => {
     const player = video.current!;
     setBoxes([]);
@@ -112,14 +135,19 @@ export function Camera() {
         for (const obj of results.detections) {
           const b = obj.boundingBox,
             c = obj.categories[0];
-          if (!b || !c) continue;
+          if (!b || !c || !labels.includes(c.categoryName)) continue;
           const left = b.originX / w,
             top = b.originY / h,
             width = b.width / w,
             height = b.height / h;
           const cx = left + width / 2;
           const inside =
-            cx >= 0.29 && cx <= 0.71 && top + height >= 0.5 && height >= 0.095;
+            roadUsers.includes(c.categoryName) &&
+            c.score >= 0.36 &&
+            cx >= 0.29 &&
+            cx <= 0.71 &&
+            top + height >= 0.5 &&
+            height >= 0.095;
           found.push({
             name: c.categoryName,
             score: Math.round(c.score * 100),
@@ -196,11 +224,10 @@ export function Camera() {
         const files = await FilesetResolver.forVisionTasks(base);
         if (closed) return;
         detector = await ObjectDetector.createFromOptions(files, {
-          baseOptions: { modelAssetPath: base + "/road.tflite" },
+          baseOptions: { modelAssetPath: base + "/" + model + ".tflite" },
           runningMode: "VIDEO",
-          scoreThreshold: 0.36,
-          maxResults: 12,
-          categoryAllowlist: roadUsers,
+          scoreThreshold: 0.2,
+          maxResults: 30,
         });
         if (closed) {
           detector.close();
@@ -236,7 +263,7 @@ export function Camera() {
     }
     begin();
     return stop;
-  }, [source]);
+  }, [source, model]);
   function choose(s: Source) {
     setError("");
     setSource(s);
@@ -295,6 +322,39 @@ export function Camera() {
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
+      <div className="toolbar">
+        <select
+          aria-label="Detection model"
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+        >
+          <option value="road">EfficientDet Lite0 · Fast</option>
+          <option value="detail">EfficientDet Lite2 · Detail</option>
+        </select>
+        <select
+          aria-label="Object categories"
+          value={roadOnly ? "road" : "all"}
+          onChange={(e) => setRoadOnly(e.target.value === "road")}
+        >
+          <option value="all">All {labels.length} categories</option>
+          <option value="road">Road objects only</option>
+        </select>
+        <label className="confidence">
+          Display ≥ {threshold}%
+          <input
+            type="range"
+            min="20"
+            max="85"
+            step="5"
+            value={threshold}
+            onChange={(e) => setThreshold(Number(e.target.value))}
+          />
+        </label>
+        <small>
+          Lower scores show more guesses. Road alerts use a separate 36%
+          minimum.
+        </small>
+      </div>
       <div className="camLayout">
         <div className="preview">
           <video
@@ -311,7 +371,7 @@ export function Camera() {
             </div>
           )}
           {source && <div className="zone" />}
-          {boxes.map((b, i) => (
+          {visible.map((b, i) => (
             <div
               className={"detect " + (b.inside ? "central" : "")}
               key={i}
@@ -322,7 +382,9 @@ export function Camera() {
                 height: b.height * 100 + "%",
               }}
             >
-              <span>
+              <span
+                style={b.top < 0.09 ? { bottom: "auto", top: 0 } : undefined}
+              >
                 {b.name} {b.score}%
               </span>
             </div>
@@ -341,8 +403,15 @@ export function Camera() {
                 : "Analysis off"}
           </div>
           <hr />
-          <label>Detected objects · {boxes.length}</label>
-          {boxes.map((b, i) => (
+          <label>Visible objects · {visible.length}</label>
+          {!visible.length && status === "Analysing" && (
+            <p>
+              {boxes.length
+                ? "Detections hidden by display filters."
+                : "No supported object recognised in this frame."}
+            </p>
+          )}
+          {visible.map((b, i) => (
             <div className="objectRow" key={i}>
               <span>
                 {b.name} {b.inside ? " · centre" : ""}
@@ -351,9 +420,14 @@ export function Camera() {
             </div>
           ))}
           <p>
-            Amber boxes mark large enough objects centred in the dashed area.
-            Two consecutive detections of the same class trigger an alert.
+            Amber marks road users in the centre zone. Two consecutive scans of
+            the same leading class trigger an alert, even if display filters
+            hide the box.
           </p>
+          <details>
+            <summary>Supported objects ({labels.length})</summary>
+            <p>{labels.join(", ")}</p>
+          </details>
         </aside>
       </div>
       <p className="notice">
@@ -362,7 +436,7 @@ export function Camera() {
         predict collisions. Never rely on it for driving.
       </p>
       <small>
-        EfficientDet Lite0 · MediaPipe{" "}
+        EfficientDet {model === "road" ? "Lite0" : "Lite2"} · MediaPipe{" "}
         {source === "sample" &&
           " · Recorded highway footage © Udacity, Inc. (MIT) · Looped replay"}
       </small>

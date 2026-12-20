@@ -64,10 +64,12 @@ def train():
         source="Synthetic proxy labels",
         model=selected,
         features=names,
+        medians=pipe.steps[-1][1].statistics_.tolist(),
         classes=CLASSES,
         importance=importance,
         split=[4480, 960, 960],
     )
+    np.testing.assert_allclose(encode(X, meta), Z)
     for file, data in [("training_metrics", metrics), ("model_metadata", meta)]:
         (out / (file + ".json")).write_text(json.dumps(data, indent=2))
     joblib.dump(pipe, "ml/models/feature_pipeline.pkl")

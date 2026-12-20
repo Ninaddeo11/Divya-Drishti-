@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from backend.main import app
 from backend.core.engine import *
 from backend.core.segmentation import radius, segments
-from backend.service import analyse, pipe, features, model, meta
+from backend.service import analyse, encode, features, model, meta
 from ml.training.generate_synthetic_data import generate
 
 client = TestClient(app)
@@ -72,9 +72,10 @@ def test_model():
     assert list(generate(groups=1)) == list(generate(groups=1))
     f = features(analyse()[0])
     f["grade"] = float("nan")
-    z = pipe.transform([f])
+    z = encode([f], meta)
+    assert z[0, meta["features"].index("grade")] == meta["medians"][meta["features"].index("grade")]
     assert z.shape[1] == len(meta["features"])
-    assert model.predict_proba(z).sum() == pytest.approx(1)
+    assert model.inplace_predict(z).sum() == pytest.approx(1)
     assert all(
         abs(sum(x["prediction"]["probabilities"].values()) - 1) < 1e-5
         for x in analyse()

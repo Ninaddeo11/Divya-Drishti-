@@ -37,7 +37,7 @@ def files():
             }:
                 continue
             if (
-                f.suffix in (".log", ".tmp", ".zip", ".mp4", ".db", ".pyc")
+                f.suffix in (".log", ".tmp", ".zip", ".db", ".pyc")
                 or f.name == ".env"
             ):
                 continue
@@ -60,6 +60,10 @@ with ZipFile(dest) as z:
             "frontend/package-lock.json",
             "data/sample_roads.geojson",
             "backend/main.py",
+            "frontend/public/assets/vision/drive.mp4",
+            "frontend/public/assets/vision/road.tflite",
+            "frontend/public/assets/vision/detail.tflite",
+            "deliverables/Demo.mp4",
         ]
     )
     print(len(z.namelist()), dest.stat().st_size)

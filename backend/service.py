@@ -1,10 +1,10 @@
-import json, random, joblib, xgboost as xgb
+import json, random, xgboost as xgb
 from pathlib import Path
 from functools import lru_cache
 from backend.core.segmentation import segments
 from backend.core.engine import assess
 from ml.training.generate_synthetic_data import attributes
-from ml.training.feature_engineering import features, CLASSES
+from ml.training.feature_engineering import features, CLASSES, encode
 
 
 def read(path):
@@ -12,15 +12,14 @@ def read(path):
 
 
 meta = read("ml/outputs/model_metadata.json")
-model = xgb.XGBClassifier(n_jobs=2)
+model = xgb.Booster(params={"nthread": 2})
 model.load_model("ml/models/model.json")
-pipe = joblib.load("ml/models/feature_pipeline.pkl")
 
 
 def predict(rows):
-    z = pipe.transform(list(map(features, rows)))
-    probs = model.predict_proba(z)
-    shap = model.get_booster().predict(xgb.DMatrix(z), pred_contribs=True)
+    z = xgb.DMatrix(encode(list(map(features, rows)), meta), nthread=2)
+    probs = model.predict(z)
+    shap = model.predict(z, pred_contribs=True)
     for row, p, s in zip(rows, probs, shap):
         i = p.argmax()
         factors = sorted(

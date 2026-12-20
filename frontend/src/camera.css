@@ -132,3 +132,16 @@
     gap: 4px;
   }
 }
+.confidence {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.confidence input {
+  margin: 0;
+  width: 130px;
+}
+.camera summary {
+  cursor: pointer;
+  color: #38bdf8;
+}
