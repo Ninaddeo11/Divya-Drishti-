@@ -1,0 +1,54 @@
+"""Live-routing helpers, tested offline (no network)."""
+import math
+import pytest
+from fastapi.testclient import TestClient
+from backend.main import app
+from backend import routing
+from backend.routing import assess_route, direction, in_india
+
+client = TestClient(app)
+
+
+def arc(lon0, lat0, r_m, start_deg, end_deg, n=80):
+    """Points on a circle of radius r_m metres around (lon0, lat0), counter-clockwise."""
+    k = 111_320
+    pts = []
+    for i in range(n + 1):
+        a = math.radians(start_deg + (end_deg - start_deg) * i / n)
+        pts.append([lon0 + r_m * math.cos(a) / (k * math.cos(math.radians(lat0))), lat0 + r_m * math.sin(a) / k])
+    return pts
+
+
+def test_curve_radius_and_direction():
+    left = assess_route(dict(coordinates=arc(73.8, 18.5, 80, -90, 60)))
+    tight = min(left, key=lambda x: x["radius"])
+    assert 60 < tight["radius"] < 100
+    assert tight["direction"] == "Left"  # counter-clockwise travel turns left
+    right = assess_route(dict(coordinates=arc(73.8, 18.5, 80, 60, -90)))
+    assert min(right, key=lambda x: x["radius"])["direction"] == "Right"
+    assert tight["wet"] <= tight["dry"] <= tight["posted"]
+
+
+def test_straight_has_no_direction():
+    rows = assess_route(dict(coordinates=[[73.8, 18.5], [73.8, 18.52]]))
+    assert all(r["direction"] is None and r["severity"] == "Straight" for r in rows)
+
+
+def test_india_bounds():
+    assert in_india(73.85, 18.52) and not in_india(0, 0)
+    r = client.post("/api/v1/route", json={"start": [2.35, 48.85], "end": [73.4, 18.7]})
+    assert r.status_code == 422
+
+
+def test_plan_uses_osrm(monkeypatch):
+    geometry = dict(type="LineString", coordinates=arc(73.8, 18.5, 120, -90, 90))
+    monkeypatch.setattr(routing, "_osrm", lambda a, b: dict(distance=380, duration=40, geometry=geometry))
+    r = client.post("/api/v1/route", json={"start": [73.8, 18.49], "end": [73.8, 18.51], "scenario": "Dry day"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["summary"]["segments"] == len(d["segments"]) > 0
+    assert all(s["advice"] == s["dry"] for s in d["segments"])
+
+
+def test_direction_none():
+    assert direction(None) is None

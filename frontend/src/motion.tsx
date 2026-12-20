@@ -54,29 +54,18 @@ export function useTilt<T extends HTMLElement>(max = 9) {
   return ref;
 }
 
-/** A soft ring that trails the native cursor (the cursor itself is never hidden). */
-export function CursorRing() {
-  const ref = useRef<HTMLDivElement>(null);
+/** Feeds the pointer position to CSS (--mx/--my) for the hero's soft light. Renders nothing. */
+export function CursorLight() {
   useEffect(() => {
-    const el = ref.current;
-    if (!el || reduced() || !finePointer()) return;
-    const x = gsap.quickTo(el, "x", { duration: 0.35, ease: "power3" });
-    const y = gsap.quickTo(el, "y", { duration: 0.35, ease: "power3" });
+    if (reduced() || !finePointer()) return;
     const move = (e: PointerEvent) => {
-      x(e.clientX); y(e.clientY);
-      el.classList.add("on");
-      const t = e.target as HTMLElement;
-      el.classList.toggle("hot", !!t.closest?.("a,button,select,input,.marker,.tilt"));
-      // Cursor-responsive light used by the hero.
       document.documentElement.style.setProperty("--mx", e.clientX + "px");
       document.documentElement.style.setProperty("--my", e.clientY + "px");
     };
-    const out = () => el.classList.remove("on");
     addEventListener("pointermove", move);
-    document.addEventListener("pointerleave", out);
-    return () => { removeEventListener("pointermove", move); document.removeEventListener("pointerleave", out); };
+    return () => removeEventListener("pointermove", move);
   }, []);
-  return <div ref={ref} className="cursor-ring" aria-hidden="true" />;
+  return null;
 }
 
 /** Counts up from zero when the element scrolls into view. */

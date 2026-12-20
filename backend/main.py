@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from reportlab.pdfgen.canvas import Canvas
 from backend.service import analyse, geo, meta, read
 from backend.core.engine import warning, speed, SCENARIOS
+from backend.routing import router as routing
 from shapely.geometry import LineString, Point
 from shapely import transform
 from pyproj import Transformer
@@ -275,6 +276,7 @@ def pdf(data=Depends(rows)):
     return Response(s.getvalue(), media_type="application/pdf")
 
 
+api.include_router(routing)
 app.include_router(api)
 if os.getenv("DIVYA_BUNDLED") != "1" and Path("frontend/dist/assets").exists():
 
@@ -288,4 +290,9 @@ if os.getenv("DIVYA_BUNDLED") != "1" and Path("frontend/dist/assets").exists():
     def index(path: str):
         if path.startswith("api/"):
             raise HTTPException(404)
+        dist = Path("frontend/dist").resolve()
+        file = (dist / path).resolve()
+        # Public files (manifest, service worker, icons) are served as-is; routes get the app.
+        if path and file.is_file() and dist in file.parents:
+            return FileResponse(file, headers={"Cache-Control": "no-cache"} if path == "sw.js" else None)
         return FileResponse("frontend/dist/index.html")

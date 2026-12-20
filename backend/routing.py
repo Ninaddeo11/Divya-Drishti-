@@ -1,0 +1,157 @@
+"""Live routing on real Indian roads: OpenStreetMap search (Nominatim) and OSRM routes,
+split into 100 m segments and judged on geometry alone. Nothing here is simulated:
+only the posted limit is an assumption that the caller supplies."""
+
+from functools import lru_cache
+from math import isfinite
+import httpx
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
+from typing import Literal
+from backend.core.segmentation import segments
+from backend.core.engine import speed, band, warning
+
+router = APIRouter(prefix="/route", tags=["routing"])
+HEADERS = {"User-Agent": "DivyaDrishti-prototype/1.0 (road-safety research demo)"}
+# Mainland India plus islands, generous bounds.
+INDIA = (67.0, 6.0, 98.5, 37.6)
+MAX_KM = 400
+
+Vehicle = Literal["Car", "Bus", "Heavy", "Two-wheeler"]
+Scenario = Literal["Dry day", "Wet day", "Dry night", "Wet night"]
+
+
+def in_india(lon, lat):
+    return INDIA[0] <= lon <= INDIA[2] and INDIA[1] <= lat <= INDIA[3]
+
+
+@lru_cache(256)
+def _search(q: str):
+    r = httpx.get(
+        "https://nominatim.openstreetmap.org/search",
+        params=dict(q=q, format="jsonv2", countrycodes="in", limit=6, addressdetails=0),
+        headers=HEADERS,
+        timeout=8,
+    ).raise_for_status()
+    return [
+        dict(name=x["display_name"], lon=float(x["lon"]), lat=float(x["lat"]), kind=x.get("type", ""))
+        for x in r.json()
+    ]
+
+
+@router.get("/search")
+def search(q: str = Query(min_length=2, max_length=120)):
+    try:
+        return _search(q.strip())
+    except Exception:
+        raise HTTPException(503, "Place search unavailable")
+
+
+@lru_cache(64)
+def _osrm(a: tuple, b: tuple):
+    url = f"https://router.project-osrm.org/route/v1/driving/{a[0]},{a[1]};{b[0]},{b[1]}"
+    r = httpx.get(
+        url,
+        params=dict(overview="full", geometries="geojson", steps="false"),
+        headers=HEADERS,
+        timeout=20,
+    ).raise_for_status().json()
+    if r.get("code") != "Ok" or not r.get("routes"):
+        raise ValueError(r.get("message") or "No route")
+    return r["routes"][0]
+
+
+def direction(event):
+    """Left or right from the three event points (lon/lat; sign is preserved locally)."""
+    if not event:
+        return None
+    (ax, ay), (bx, by), (cx, cy) = event
+    cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx)
+    return "Left" if cross > 0 else "Right"
+
+
+class Plan(BaseModel):
+    start: tuple[float, float]  # lon, lat
+    end: tuple[float, float]
+    scenario: Scenario = "Wet night"
+    vehicle: Vehicle = "Car"
+    posted: int = Field(default=80, ge=20, le=120)
+
+    @field_validator("start", "end")
+    @classmethod
+    def check(cls, p):
+        if not all(isfinite(v) for v in p) or not in_india(*p):
+            raise ValueError("Point must be inside India")
+        return p
+
+
+def assess_route(geometry, scenario="Wet night", vehicle="Car", posted=80):
+    wet = scenario.startswith("Wet")
+    out = []
+    for i, s in enumerate(segments(geometry["coordinates"])):
+        r = s["radius"]
+        dry, rain = speed(r, posted, 0, vehicle, False), speed(r, posted, 0, vehicle, True)
+        curve = min(100, round(8500 / r))
+        out.append(
+            dict(
+                id=f"R-{i + 1:04}",
+                start=s["start"],
+                length=s["length"],
+                radius=r,
+                severity=s["severity"],
+                deflection=s["deflection"],
+                heading=round(s["heading"], 1),
+                direction=direction(s["event"]) if r < 10000 else None,
+                apex=s["event"][1] if s["event"] else None,
+                dry=dry,
+                wet=rain,
+                advice=rain if wet else dry,
+                posted=posted,
+                score=curve,
+                band=band(curve),
+                geometry=s["geometry"],
+            )
+        )
+    return out
+
+
+@router.post("")
+def plan(q: Plan):
+    try:
+        route = _osrm(tuple(round(v, 6) for v in q.start), tuple(round(v, 6) for v in q.end))
+    except httpx.HTTPError:
+        raise HTTPException(503, "Routing service unavailable")
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    if route["distance"] > MAX_KM * 1000:
+        raise HTTPException(422, f"Route is longer than {MAX_KM} km. Pick a shorter trip.")
+    rows = assess_route(route["geometry"], q.scenario, q.vehicle, q.posted)
+    curves = [x for x in rows if x["radius"] < 500]
+    return dict(
+        distance=round(route["distance"]),
+        duration=round(route["duration"]),
+        geometry=route["geometry"],
+        segments=rows,
+        summary=dict(
+            segments=len(rows),
+            curves=len(curves),
+            hairpins=sum(x["severity"] == "Hairpin" for x in rows),
+            red=sum(x["band"] == "Red" for x in rows),
+            tightest=min((x["radius"] for x in rows), default=None),
+        ),
+        source="OpenStreetMap via OSRM · geometry only · posted limit assumed",
+        scenario=q.scenario,
+        vehicle=q.vehicle,
+    )
+
+
+class Ahead(BaseModel):
+    current: float = Field(ge=0, le=250)
+    target: float = Field(ge=0, le=150)
+    distance: float = Field(ge=0)
+
+
+@router.post("/assist")
+def assist(q: Ahead):
+    """Same braking model as the driver alert, exposed for route guidance."""
+    return warning(q.current, q.target, q.distance)

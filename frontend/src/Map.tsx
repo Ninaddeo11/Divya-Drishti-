@@ -6,7 +6,7 @@ maplibre.setWorkerUrl(workerUrl);
 import { colors } from "./colors";
 export { colors };
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-export function RoadMap({ rows, selected, pick, focus }) {
+export function RoadMap({ rows, selected, pick, focus, tiles = false, car = null, follow = false }: any) {
   const ref = useRef(null),
     map = useRef<any>(),
     callback = useRef(pick);
@@ -15,10 +15,20 @@ export function RoadMap({ rows, selected, pick, focus }) {
     const m: any = (map.current = new maplibre.Map({
       container: ref.current,
       attributionControl: false,
-      style: {
+      style: ({
         version: 8,
         sources: {
           context: { type: "geojson", data: location.origin + "/context.json" },
+          ...(tiles
+            ? {
+                osm: {
+                  type: "raster",
+                  tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+                  tileSize: 256,
+                  maxzoom: 19,
+                },
+              }
+            : {}),
         },
         layers: [
           {
@@ -26,9 +36,26 @@ export function RoadMap({ rows, selected, pick, focus }) {
             type: "background",
             paint: { "background-color": "#2a1d1b" },
           },
+          ...(tiles
+            ? [
+                {
+                  id: "osm",
+                  type: "raster",
+                  source: "osm",
+                  paint: {
+                    "raster-saturation": -0.75,
+                    "raster-brightness-max": 0.5,
+                    "raster-brightness-min": 0.06,
+                    "raster-contrast": 0.12,
+                    "raster-hue-rotate": 15,
+                  },
+                },
+              ]
+            : []),
           {
             id: "areas",
             type: "fill",
+            layout: { visibility: tiles ? "none" : "visible" },
             source: "context",
             filter: ["==", "$type", "Polygon"],
             paint: {
@@ -45,6 +72,7 @@ export function RoadMap({ rows, selected, pick, focus }) {
             id: "lines",
             type: "line",
             source: "context",
+            layout: { visibility: tiles ? "none" : "visible" },
             paint: {
               "line-width": 1.3,
               "line-color": [
@@ -57,7 +85,7 @@ export function RoadMap({ rows, selected, pick, focus }) {
             },
           },
         ],
-      },
+      }) as any,
     }));
     m.addControl(new maplibre.NavigationControl({ showCompass: false }));
     m.on("load", () => {
@@ -137,6 +165,24 @@ export function RoadMap({ rows, selected, pick, focus }) {
       m.off("ready-road", draw);
     };
   }, [rows, selected, focus]);
+  // Live vehicle marker (simulation or GPS), kept separate so the view is not refitted every tick.
+  const carMarker = useRef<any>();
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (!car) {
+      carMarker.current?.remove();
+      carMarker.current = null;
+      return;
+    }
+    if (!carMarker.current) {
+      const el = document.createElement("div");
+      el.className = "car-pin";
+      carMarker.current = new maplibre.Marker({ element: el }).setLngLat(car).addTo(m);
+    } else carMarker.current.setLngLat(car);
+    if (follow) m.easeTo({ center: car, zoom: Math.max(m.getZoom(), 15), duration: 600 });
+  }, [car?.[0], car?.[1], follow]);
+  useEffect(() => () => carMarker.current?.remove(), []);
   return (
     <div className="map">
       <div ref={ref} style={{ position: "absolute", inset: 0 }} role="region" aria-label={"Road risk map. Selected segment " + (selected?.id || "none")} />

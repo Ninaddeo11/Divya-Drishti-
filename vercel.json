@@ -32,7 +32,7 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Permissions-Policy", "value": "camera=(self), geolocation=(self), microphone=()" },
+        { "key": "Permissions-Policy", "value": "camera=(self), geolocation=(self), accelerometer=(self), gyroscope=(self), screen-wake-lock=(self), microphone=()" },
         { "key": "X-Content-Type-Options", "value": "nosniff" }
       ]
     }
