@@ -7,12 +7,13 @@ import { Driver, get } from "./Driver";
 import { colors } from "./colors";
 import { Home } from "./Home";
 import { About } from "./About";
-import { CursorRing } from "./motion";
+import { CursorLight } from "./motion";
 import "./index.css";
 
 const RoadMap = lazy(() => import("./Map").then((m) => ({ default: m.RoadMap })));
 const Camera = lazy(() => import("./Camera").then((m) => ({ default: m.Camera })));
 const Intel = lazy(() => import("./Intel").then((m) => ({ default: m.Intel })));
+const RouteGuide = lazy(() => import("./Route").then((m) => ({ default: m.RouteGuide })));
 
 function Logo() {
   return (
@@ -241,10 +242,15 @@ function App() {
               {!x ? (
                 <p>No segments match. Clear a filter.</p>
               ) : driver ? (
+                <>
                 <div className="grid2">
                   <Driver key={x.id + vehicle + scenario} row={x} rows={data} vehicle={vehicle} scenario={scenario} />
                   {map}
                 </div>
+                <Suspense fallback={<p aria-busy="true">Loading route guidance…</p>}>
+                  <RouteGuide scenario={scenario} vehicle={vehicle} />
+                </Suspense>
+                </>
               ) : report ? (
                 <>
                   <section className="panel">
@@ -338,7 +344,7 @@ function App() {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <CursorRing />
+      <CursorLight />
       <header className={"top" + (scrolled || menu ? " scrolled" : "") + (light && !under ? "" : " on-dark")}>
         <div className="hbar">
           <button className="brand" onClick={() => go("/")} aria-label="Divya Drishti home"><Logo /> DIVYA DRISHTI</button>
@@ -370,3 +376,5 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+// Installable app: offline shell and cached vision models (production builds only).
+if (import.meta.env.PROD && "serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));

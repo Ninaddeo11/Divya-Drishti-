@@ -1,0 +1,22 @@
+{
+  "name": "Divya Drishti · Road intelligence",
+  "short_name": "Divya Drishti",
+  "description": "Curve guidance, speed advice, road camera and SOS for Indian roads. Research prototype.",
+  "start_url": "/camera?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1a1110",
+  "theme_color": "#261b1a",
+  "categories": ["navigation", "travel", "utilities"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Drive mode (camera)", "url": "/camera?drive=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Route guidance", "url": "/driver/advisor", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
