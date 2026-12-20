@@ -12,9 +12,9 @@ const KEY = "dd-route";
 export const saveRoute = (r: Planned) => { try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {} };
 export const loadRoute = (): Planned | null => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } };
 
-/** Curves worth guiding on: radius under 500 m, placed at the middle of their 100 m segment. */
+/** Curves worth guiding on: radius under 500 m, placed at the bend's apex (tightest point). */
 export const curvesOf = (r: Planned | null): Curve[] =>
-  (r?.segments || []).filter((s) => s.radius < 500).map((s) => ({ id: s.id, at: s.start + s.length / 2, advice: s.advice, radius: s.radius, direction: s.direction, severity: s.severity }));
+  (r?.segments || []).filter((s) => s.radius < 500).map((s) => ({ id: s.id, at: s.apex_at ?? s.start + s.length / 2, advice: s.advice, radius: s.radius, direction: s.direction, severity: s.severity }));
 
 export type Fix = { lon: number; lat: number; speed: number; heading: number | null; accuracy: number; t: number };
 

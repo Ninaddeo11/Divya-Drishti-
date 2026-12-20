@@ -52,3 +52,11 @@ def test_plan_uses_osrm(monkeypatch):
 
 def test_direction_none():
     assert direction(None) is None
+
+
+def test_apex_inside_segment_and_small_kinks_have_no_direction():
+    rows = assess_route(dict(coordinates=arc(73.8, 18.5, 80, -90, 60)))
+    for r in rows:
+        assert r["start"] <= r["apex_at"] <= r["start"] + r["length"] + 0.5
+        if r["deflection"] < 5:
+            assert r["direction"] is None

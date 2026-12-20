@@ -101,7 +101,9 @@ def assess_route(geometry, scenario="Wet night", vehicle="Car", posted=80):
                 severity=s["severity"],
                 deflection=s["deflection"],
                 heading=round(s["heading"], 1),
-                direction=direction(s["event"]) if r < 10000 else None,
+                # Below ~5° of heading change a "curve" is a kink in the map line, not a turn.
+                direction=direction(s["event"]) if r < 10000 and s["deflection"] >= 5 else None,
+                apex_at=s["apex_at"],
                 apex=s["event"][1] if s["event"] else None,
                 dry=dry,
                 wet=rain,

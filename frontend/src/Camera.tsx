@@ -17,7 +17,11 @@ const vehicles = new Set(["car", "bus", "truck", "motorcycle"]);
 const roadDisplay = new Set([...roadUsers, "traffic light", "stop sign", "fire hydrant", "parking meter", "bird"]);
 type Box = Track & { inside: boolean };
 type Source = "camera" | "sample" | File | null;
-type ModelChoice = "auto" | "road" | "detail";
+type Engine = "yolo11s" | "yolo11n" | "road" | "detail";
+type ModelChoice = "auto" | Engine;
+const ENGINE_NAME: Record<Engine, string> = { yolo11s: "YOLO11s", yolo11n: "YOLO11n", detail: "EfficientDet Lite2", road: "EfficientDet Lite0" };
+// Auto mode steps down to a lighter model when the device cannot keep up.
+const FALLBACK: Partial<Record<Engine, Engine>> = { yolo11s: "yolo11n", yolo11n: "road", detail: "road" };
 
 const centreZone = (b: Det) => {
   const cx = b.left + b.width / 2;
@@ -41,7 +45,7 @@ export function Camera() {
   const speakOn = useRef(false);
   const [error, setError] = useState("");
   const [model, setModel] = useState<ModelChoice>("auto");
-  const [autoPick, setAutoPick] = useState<"road" | "detail">("detail");
+  const [autoPick, setAutoPick] = useState<Engine>("yolo11s");
   const active = model === "auto" ? autoPick : model;
   const [delegate, setDelegate] = useState("");
   const [threshold, setThreshold] = useState(30);
@@ -66,7 +70,6 @@ export function Camera() {
   // On a real drive the assist only ever asks to slow down; it never prompts to speed up.
   const advice: Advice = raw.action === "Resume" ? { ...raw, action: "Maintain", target: Math.min(raw.target, Math.max(speed, 0) || raw.target) } : raw;
   const turn = gpsOn ? turning(yaw, speed) : null;
-  const camBend = lane && lane.confidence > 0.35 && lane.direction !== "Straight" ? lane.direction : null;
 
   useEffect(() => {
     const player = video.current!;
@@ -74,7 +77,8 @@ export function Camera() {
     if (!source) { setStatus("Camera off"); return; }
     const tracker = new Tracker();
     resetLanes();
-    let closed = false, stream: MediaStream | undefined, url = "", detector: ObjectDetector | undefined;
+    let closed = false, stream: MediaStream | undefined, url = "";
+    let detector: { run: (now: number) => Promise<Det[]>; close: () => void } | undefined;
     let timer = 0, lastFrame = -1, lastAt = 0, count = 0, started = 0, lastSpeech = -Infinity, frames = 0, loadedAt = 0;
     const clear = () => { setBoxes([]); setWarning(""); setHazard(null); setRate(0); tracker.reset(); count = 0; started = performance.now(); };
     function stop() {
@@ -88,7 +92,7 @@ export function Camera() {
       detector?.close();
     }
     function fail(message: string) { if (closed) return; stop(); setError(message); setSource(null); }
-    function scan() {
+    async function scan() {
       if (closed || !detector) return;
       const now = performance.now();
       if (document.hidden || player.paused || player.readyState < 2 || player.currentTime === lastFrame) {
@@ -98,14 +102,8 @@ export function Camera() {
       }
       lastFrame = player.currentTime; lastAt = now;
       try {
-        const { videoWidth: w, videoHeight: h } = player;
-        const results = detector.detectForVideo(player, now);
-        const found: Det[] = [];
-        for (const obj of results.detections) {
-          const b = obj.boundingBox, c = obj.categories[0];
-          if (!b || !c || !labels.includes(c.categoryName)) continue;
-          found.push({ name: c.categoryName, score: Math.round(c.score * 100), left: b.originX / w, top: b.originY / h, width: b.width / w, height: b.height / h });
-        }
+        const found = (await detector.run(now)).filter((d) => labels.includes(d.name));
+        if (closed) return;
         const tracks: Box[] = tracker.update(found, now).map((t) => ({ ...t, inside: t.score >= 36 && centreZone(t) }));
         // Lead object in the centre zone (confirmed over several scans by the tracker).
         const central = tracks.filter((b) => b.inside).sort((a, b) => b.height - a.height);
@@ -116,7 +114,7 @@ export function Camera() {
         else if (lead && vulnerable.has(lead.name) && lead.height > 0.16) hz = { kind: "incident", label: lead.name + " on the road" };
         else if (tracks.filter((t) => vehicles.has(t.name) && t.top + t.height > 0.45).length >= 6) hz = { kind: "traffic", label: "Heavy traffic ahead" };
         setWarning(alert); setHazard(hz); setBoxes(tracks); setStatus("Analysing");
-        if (++frames % 2 === 0) setLane(lanes(player));
+        if (++frames % 2 === 0) setLane(lanes(player, tracks.filter((t) => roadUsers.includes(t.name))));
         if (speakOn.current && now - lastSpeech > 8000 && (hz || alert)) {
           lastSpeech = now;
           speak(hz?.kind === "object" ? "Brake. " + hz.label + " closing" : hz ? hz.label : alert + " in centre view");
@@ -127,7 +125,7 @@ export function Camera() {
           setRate(r);
           started = now; count = 0;
           // Auto mode: fall back to the fast model on slow devices.
-          if (model === "auto" && active === "detail" && now - loadedAt > 3500 && r < 6) setAutoPick("road");
+          if (model === "auto" && FALLBACK[active] && now - loadedAt > 4000 && r < 6) setAutoPick(FALLBACK[active]!);
         }
         timer = window.setTimeout(scan, Math.max(10, 66 - (performance.now() - now)));
       } catch {
@@ -145,14 +143,33 @@ export function Camera() {
           player.srcObject = stream;
         }
         setStatus("Loading local detector");
-        const { FilesetResolver, ObjectDetector } = await import("@mediapipe/tasks-vision");
-        const files = await FilesetResolver.forVisionTasks(base);
-        if (closed) return;
-        const make = (d: "GPU" | "CPU") =>
-          ObjectDetector.createFromOptions(files, { baseOptions: { modelAssetPath: base + "/" + active + ".tflite", delegate: d }, runningMode: "VIDEO", scoreThreshold: 0.25, maxResults: 30 });
-        try { detector = await make("GPU"); setDelegate("GPU"); }
-        catch { detector = await make("CPU"); setDelegate("CPU"); }
-        if (closed) { detector.close(); return; }
+        if (active.startsWith("yolo")) {
+          const { createYolo } = await import("./vision/yolo");
+          const y = await createYolo(active as "yolo11n" | "yolo11s", base);
+          if (closed) { y.close(); return; }
+          detector = { run: () => y.detect(player), close: y.close };
+          setDelegate(y.backend);
+        } else {
+          const { FilesetResolver, ObjectDetector } = await import("@mediapipe/tasks-vision");
+          const files = await FilesetResolver.forVisionTasks(base);
+          if (closed) return;
+          const make = (d: "GPU" | "CPU") =>
+            ObjectDetector.createFromOptions(files, { baseOptions: { modelAssetPath: base + "/" + active + ".tflite", delegate: d }, runningMode: "VIDEO", scoreThreshold: 0.25, maxResults: 30 });
+          let od: ObjectDetector;
+          try { od = await make("GPU"); setDelegate("GPU"); }
+          catch { od = await make("CPU"); setDelegate("CPU"); }
+          if (closed) { od.close(); return; }
+          detector = {
+            run: async (now) => {
+              const w = player.videoWidth, h = player.videoHeight;
+              return od.detectForVideo(player, now).detections.flatMap((obj) => {
+                const b = obj.boundingBox, c = obj.categories[0];
+                return b && c ? [{ name: c.categoryName, score: Math.round(c.score * 100), left: b.originX / w, top: b.originY / h, width: b.width / w, height: b.height / h }] : [];
+              });
+            },
+            close: () => od.close(),
+          };
+        }
         loadedAt = performance.now();
         player.onerror = () => fail("Video could not be decoded. Try an H.264 MP4.");
         player.onpause = () => { clear(); setStatus("Paused"); };
@@ -209,10 +226,12 @@ export function Camera() {
       </div>
       {error && <p role="alert">{error}</p>}
       <div className="toolbar">
-        <select aria-label="Detection model" value={model} onChange={(e) => { setModel(e.target.value as ModelChoice); setAutoPick("detail"); }}>
-          <option value="auto">Auto · best for this device</option>
-          <option value="road">EfficientDet Lite0 · Fast</option>
-          <option value="detail">EfficientDet Lite2 · Precise</option>
+        <select aria-label="Detection model" value={model} onChange={(e) => { setModel(e.target.value as ModelChoice); setAutoPick("yolo11s"); }}>
+          <option value="auto">Auto · most accurate this device can run</option>
+          <option value="yolo11s">YOLO11s · Most accurate</option>
+          <option value="yolo11n">YOLO11n · Accurate, fast</option>
+          <option value="detail">EfficientDet Lite2</option>
+          <option value="road">EfficientDet Lite0 · Lightest</option>
         </select>
         <select aria-label="Object categories" value={roadOnly ? "road" : "all"} onChange={(e) => setRoadOnly(e.target.value === "road")}>
           <option value="all">All {labels.length} categories</option>
@@ -236,12 +255,11 @@ export function Camera() {
               </div>
             )}
             {source && <div className="zone" />}
-            {source && lane && lane.confidence > 0.25 && (
+            {source && lane && lane.confidence > 0.5 && (
               <svg className="lanes" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
                 {lane.left.length > 0 && lane.right.length > 0 && <polygon points={pts([...lane.left, ...[...lane.right].reverse()])} className="lane-fill" />}
                 <polyline points={pts(lane.left)} className="lane-line" />
                 <polyline points={pts(lane.right)} className="lane-line" />
-                <polyline points={pts(lane.centre)} className="lane-centre" />
               </svg>
             )}
             {visible.map((b) => (
@@ -260,12 +278,12 @@ export function Camera() {
                   <span>{advice.reason}</span>
                   <em>Advisory {Math.round(advice.target)} km/h</em>
                 </div>
-                {(nextCurve || camBend || turn) && (
+                {(nextCurve || turn) && (
                   <div className="dh-curve">
-                    <Arrow dir={nextCurve?.direction || camBend || turn?.direction} />
+                    <Arrow dir={nextCurve?.direction || turn?.direction} />
                     <span>
-                      {nextCurve ? Math.round(nextCurve.distance) + " m · R " + Math.round(nextCurve.radius) + " m" : camBend ? "Road bends " + camBend.toLowerCase() + " (camera)" : ""}
-                      {turn ? (nextCurve || camBend ? " · " : "") + "Turning R≈" + turn.radius + " m" : ""}
+                      {nextCurve ? (nextCurve.direction || "") + " " + (nextCurve.severity || "curve").toLowerCase() + " in " + Math.round(nextCurve.distance) + " m · R " + Math.round(nextCurve.radius) + " m" : ""}
+                      {turn ? (nextCurve ? " · " : "") + "Turning " + turn.direction.toLowerCase() + " now · R≈" + turn.radius + " m" : ""}
                     </span>
                   </div>
                 )}
@@ -284,7 +302,7 @@ export function Camera() {
         </div>
         <aside className="panel">
           <label>{name}</label>
-          <p>{status} {rate > 0 && " · " + rate + " scans/s"} {delegate && source ? " · " + (active === "detail" ? "Lite2" : "Lite0") + " on " + delegate : ""}</p>
+          <p>{status} {rate > 0 && " · " + rate + " scans/s"} {delegate && source ? " · " + ENGINE_NAME[active] + " on " + delegate : ""}</p>
           <div role="status" className={hazard || warning ? "warn" : "neutral"}>
             {hazard?.kind === "object" ? "Brake · " + hazard.label + " closing in " + hazard.ttc!.toFixed(1) + " s"
               : hazard ? "Slow down · " + hazard.label
@@ -295,8 +313,8 @@ export function Camera() {
             <div className="assist-card">
               <div><span>Speed assist</span><b>{advice.action}</b></div>
               <div><span>Advisory</span><b>{Math.round(advice.target)} km/h</b></div>
-              <div><span>Lane / bend</span><b>{lane && lane.confidence > 0.25 ? (camBend ? camBend + " bend" : "Straight") + " · " + Math.round(lane.confidence * 100) + "%" : "Markings not visible"}</b></div>
-              <div><span>Map curve</span><b>{nextCurve ? (nextCurve.direction || "") + " in " + Math.round(nextCurve.distance) + " m" : planned ? (gpsOn ? (onRoute ? "None close" : "Off route / no fix") : "Turn GPS on") : "Plan a route in Driver"}</b></div>
+              <div><span>Lane markings</span><b>{lane && lane.confidence > 0.5 ? "Tracked · " + Math.round(lane.confidence * 100) + "%" : "Not visible"}</b></div>
+              <div><span>Next curve (map)</span><b>{nextCurve ? (nextCurve.direction || "") + " in " + Math.round(nextCurve.distance) + " m" : planned ? (gpsOn ? (onRoute ? "None close" : "Off route / no fix") : "Turn GPS on") : "Plan a route in Driver"}</b></div>
             </div>
           )}
           <hr />
@@ -309,7 +327,7 @@ export function Camera() {
             </div>
           ))}
           <p>
-            Amber boxes are road users in the centre zone; a glowing red box is one closing fast. Time to contact (TTC) is estimated from how quickly the box grows, an approximation without distance sensors.
+            Amber boxes are road users in the centre zone; a glowing red box is one closing fast. Time to contact (TTC) is estimated from how quickly the box grows, an approximation without distance sensors. Curve direction and sharpness come from the planned route's map geometry with GPS, never from the camera alone.
           </p>
           <details>
             <summary>Supported objects ({labels.length})</summary>
@@ -321,7 +339,7 @@ export function Camera() {
         Experimental only. Test while parked or with recorded footage. Objects and lane markings can be missed. Speed assist is advisory: it never controls the vehicle. Never rely on it for driving.
       </p>
       <small>
-        EfficientDet {active === "road" ? "Lite0" : "Lite2"} · MediaPipe {delegate && "· " + delegate}
+        {ENGINE_NAME[active]} · {active.startsWith("yolo") ? "Ultralytics (AGPL-3.0) · ONNX Runtime Web" : "MediaPipe"} {delegate && "· " + delegate}
         {source === "sample" && " · Recorded highway footage © Udacity, Inc. (MIT) · Looped replay"}
       </small>
     </section>

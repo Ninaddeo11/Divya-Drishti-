@@ -1,0 +1,79 @@
+{
+ "note": "Agreement with YOLO11x (conf>=0.5) as reference labeller on 45 frames (0.5 s apart) of the bundled Udacity daytime highway clip; IoU>=0.5; road classes; car/truck/bus merged; display threshold 0.30. Not human labels; the YOLO-family reference favours YOLO models.",
+ "reference_objects": 94,
+ "frames": 45,
+ "results": {
+  "yolo11n": {
+   "all": {
+    "precision": 0.946,
+    "recall": 0.926,
+    "f1": 0.935,
+    "tp": 87,
+    "fp": 5,
+    "fn": 7
+   },
+   "near (h>=40px)": {
+    "precision": 0.961,
+    "recall": 0.973,
+    "f1": 0.967,
+    "tp": 73,
+    "fp": 3,
+    "fn": 2
+   }
+  },
+  "yolo11s": {
+   "all": {
+    "precision": 0.947,
+    "recall": 0.957,
+    "f1": 0.952,
+    "tp": 90,
+    "fp": 5,
+    "fn": 4
+   },
+   "near (h>=40px)": {
+    "precision": 0.987,
+    "recall": 1.0,
+    "f1": 0.993,
+    "tp": 75,
+    "fp": 1,
+    "fn": 0
+   }
+  },
+  "efficientdet_lite0": {
+   "all": {
+    "precision": 0.963,
+    "recall": 0.83,
+    "f1": 0.891,
+    "tp": 78,
+    "fp": 3,
+    "fn": 16
+   },
+   "near (h>=40px)": {
+    "precision": 0.944,
+    "recall": 0.893,
+    "f1": 0.918,
+    "tp": 67,
+    "fp": 4,
+    "fn": 8
+   }
+  },
+  "efficientdet_lite2": {
+   "all": {
+    "precision": 1.0,
+    "recall": 0.894,
+    "f1": 0.944,
+    "tp": 84,
+    "fp": 0,
+    "fn": 10
+   },
+   "near (h>=40px)": {
+    "precision": 1.0,
+    "recall": 0.947,
+    "f1": 0.973,
+    "tp": 71,
+    "fp": 0,
+    "fn": 4
+   }
+  }
+ }
+}
