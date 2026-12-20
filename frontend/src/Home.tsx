@@ -108,7 +108,7 @@ export function Home({ rows, go }: { rows: any[]; go: (p: string) => void }) {
           </p>
           <div className="counters" style={{ marginTop: 70 }}>
             <div className="counter rv"><Counter value={stats.n} /><span>road segments of 100 m, each measured and scored</span></div>
-            <div className="counter rv"><Counter value={roads.length} /><span>real ghat corridors in the Pune district</span></div>
+            <div className="counter rv"><Counter value={roads.length} /><span>sample ghat roads near Pune in this story — plan any route in India in the app</span></div>
             <div className="counter rv"><Counter value={4} /><span>weather and light scenarios: dry or wet, day or night</span></div>
             <div className="counter rv"><Counter value={3} /><span>views on one calculation: authority, driver, camera</span></div>
           </div>
@@ -121,14 +121,14 @@ export function Home({ rows, go }: { rows: any[]; go: (p: string) => void }) {
           <div>
             <span className="kicker">Why road-safety intelligence matters</span>
             <h2>One speed sign. <span className="fire-text">A road that changes every 100 m.</span></h2>
-            <p className="lead">On the {roads[0] || "corridor"}, the tightest bend measures just {stats.minR} m. A single posted limit can’t describe that — so Divya Drishti draws the road, then reveals where the risk sits.</p>
+            <p className="lead">On a sample ghat road near Pune, the tightest bend measures just {stats.minR} m. A single posted limit can’t describe that — so Divya Drishti draws the road, then reveals where the risk sits.</p>
             <div className="j-copy-2">
               <span className="journey-count fire-text">{stats.under} / {corridor.length}</span>
               <p className="lead" style={{ marginTop: 8 }}>segments where the wet-night advisory speed is below the simulated posted limit.</p>
               <div className="legend"><span className="band Green">Safe</span><span className="band Amber">Caution</span><span className="band Red">High risk</span></div>
             </div>
           </div>
-          <div className="journey-stage" role="img" aria-label={`Outline of the ${roads[0]} corridor coloured by risk band`}>
+          <div className="journey-stage" role="img" aria-label="Outline of a sample ghat road coloured by risk band">
             {journey && (
               <svg viewBox="0 0 600 600" aria-hidden="true">
                 <path d={journey.full} fill="none" stroke="#ffffff14" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" />
@@ -168,7 +168,7 @@ export function Home({ rows, go }: { rows: any[]; go: (p: string) => void }) {
             <Card go={go} to="/driver/advisor" icon={Gauge} title="Driver advisor" text="Simulate an approach and watch the warning escalate from Advisory to Critical, with voice." />
             <Card go={go} to="/camera" icon={Camera} title="Road camera" text="On-device object detection on a dashcam sample or your camera. No frames leave the browser." />
             <Card go={go} to="/intelligence/model" icon={BrainCircuit} title="Intelligence engine" text="XGBoost proxy risk with the reasons behind each prediction. Trained on synthetic labels." />
-            <Card go={go} to="/authority/reports" icon={FileDown} title="Reports" text="Export any corridor and filter as CSV, GeoJSON or PDF for GIS tools and site visits." />
+            <Card go={go} to="/authority/reports" icon={FileDown} title="Reports" text="Export any planned route as CSV, GeoJSON or PDF for GIS tools and site visits." />
             <Card go={go} to="/authority/dashboard" icon={CloudRain} title="Weather-aware" text="Switch dry, wet, day and night — or fetch current weather — and every speed and score updates." />
           </div>
         </div>
@@ -181,7 +181,7 @@ export function Home({ rows, go }: { rows: any[]; go: (p: string) => void }) {
           <h2 style={{ maxWidth: "15ch" }}>Same bend. <span className="fire-text">Different road.</span></h2>
           {top && (
             <>
-              <p className="lead">{top.id} on the {top.road} — a {top.radius} m {top.severity.toLowerCase()} curve under a simulated {top.posted} km/h limit.</p>
+              <p className="lead">{top.id} on a sample ghat road — a {top.radius} m {top.severity.toLowerCase()} curve under a simulated {top.posted} km/h limit.</p>
               <div className="compare" style={{ ["--cut" as any]: cut + "%", marginTop: 30 }}>
                 <div className="side dry"><div className="inner"><span className="tag"><Sun size={14} style={{ verticalAlign: -2 }} /> Dry road · car</span><div className="speed">{top.dry}<small>km/h</small></div><p>advisory speed</p></div></div>
                 <div className="side wet"><div className="inner"><span className="tag"><CloudRain size={14} style={{ verticalAlign: -2 }} /> Wet road · car</span><div className="speed">{top.wet}<small>km/h</small></div><p>advisory speed</p></div></div>
@@ -201,7 +201,7 @@ export function Home({ rows, go }: { rows: any[]; go: (p: string) => void }) {
           <span className="kicker">Impact, in real numbers</span>
           <h2 style={{ maxWidth: "15ch" }}>What the engine <span className="fire-text">found.</span></h2>
           <div className="counters" style={{ marginTop: 40 }}>
-            <div className="counter rv"><Counter value={stats.n} /><span>segments analysed across both corridors</span></div>
+            <div className="counter rv"><Counter value={stats.n} /><span>segments analysed in the sample data</span></div>
             <div className="counter rv"><Counter value={stats.hairpins} /><span>hairpin bends identified from geometry</span></div>
             <div className="counter rv"><Counter value={stats.red} /><span>high-risk segments on a wet night</span></div>
             <div className="counter rv"><Counter value={stats.actions} /><span>preliminary review actions generated</span></div>

@@ -8,12 +8,13 @@ import { colors } from "./colors";
 import { Home } from "./Home";
 import { About } from "./About";
 import { CursorLight } from "./motion";
+import { Planner, RouteGuide, Place } from "./Route";
+import { Planned, loadRoute, saveRoute } from "./sensors";
 import "./index.css";
 
 const RoadMap = lazy(() => import("./Map").then((m) => ({ default: m.RoadMap })));
 const Camera = lazy(() => import("./Camera").then((m) => ({ default: m.Camera })));
 const Intel = lazy(() => import("./Intel").then((m) => ({ default: m.Intel })));
-const RouteGuide = lazy(() => import("./Route").then((m) => ({ default: m.RouteGuide })));
 
 function Logo() {
   return (
@@ -45,11 +46,11 @@ function Details({ x, go }) {
         <span className={"band " + x.band}>{x.band} · {x.score}</span>
       </div>
       <h2>{x.severity} {x.severity === "Straight" ? "section" : "curve"}</h2>
-      <p>{x.road} · {x.road_class}</p>
+      <p>{x.road}{x.road_class !== "Unknown" ? " · " + x.road_class : ""}</p>
       <div className="pair">
         {[
           ["Radius", x.radius === 10000 ? "∞" : x.radius + " m"],
-          ["Gradient", x.grade + "%"],
+          ["Gradient", p ? x.grade + "%" : "Not in map data"],
           ["Dry advisory", x.dry + " km/h"],
           ["Wet advisory", x.wet + " km/h"],
         ].map(([k, v]) => <div key={k}>{k}<strong>{v}</strong></div>)}
@@ -64,23 +65,29 @@ function Details({ x, go }) {
       <Bars data={x.components} />
       <hr />
       <label>XGBoost · DD-1 · Synthetic</label>
-      <h2>{p.label} proxy risk</h2>
-      <Bars data={p.probabilities} scale={100} />
-      <p style={{ marginTop: 12 }}>SHAP · class margin</p>
-      {p.contributors.map(([k, v]) => (
-        <div className="spot" key={k}><span>{k}</span><b>{v.toFixed(2)}</b></div>
-      ))}
+      {p ? (
+        <>
+          <h2>{p.label} proxy risk</h2>
+          <Bars data={p.probabilities} scale={100} />
+          <p style={{ marginTop: 12 }}>SHAP · class margin</p>
+          {p.contributors.map(([k, v]) => (
+            <div className="spot" key={k}><span>{k}</span><b>{v.toFixed(2)}</b></div>
+          ))}
+        </>
+      ) : (
+        <p>Not applied to this route. The model needs road attributes (gradient, width, shoulders, traffic) that OpenStreetMap does not give for most Indian roads, so this route's risk score comes from curve geometry alone.</p>
+      )}
     </section>
   );
 }
 
 const HEADS: Record<string, [string, string, string]> = {
-  authority: ["Authority", "Command Centre", "Rank every 100 m of the corridor, find the dangerous bends and act on them."],
+  authority: ["Authority", "Command Centre", "Rank every 100 m of your route, find the dangerous bends and act on them."],
   interventions: ["Authority", "Interventions", "Engineering review actions for every segment, highest risk first."],
   driver: ["Driver", "Driver Advisor", "Understand the bend before you reach it: advisory speed, staged warnings and voice."],
   camera: ["Camera", "Road Camera", "On-device object detection on a dashcam sample or your own camera. No frames are uploaded."],
   intelligence: ["Intelligence", "Intelligence Engine", "How a bend is judged: transparent physics, a weighted score and an explainable model."],
-  reports: ["Reports", "Corridor Reports", "Summaries and exports for the current corridor, weather and vehicle."],
+  reports: ["Reports", "Route Reports", "Summaries and exports for the planned route, weather and vehicle."],
 };
 
 const NAV: [string, string][] = [
@@ -94,13 +101,14 @@ const NAV: [string, string][] = [
 
 function App() {
   const [path, P] = useState(location.pathname),
-    [data, U] = useState<any[]>([]),
-    [road, O] = useState(""),
+    [sample, U] = useState<any[]>([]),
+    [plan, setPlan] = useState<Planned | null>(loadRoute),
+    [planning, setPlanning] = useState(false),
+    [planErr, setPlanErr] = useState(""),
     [scenario, W] = useState("Wet night"),
     [vehicle, V] = useState("Car"),
     [id, I] = useState(path.split("/")[3] || ""),
     [band, B] = useState(""),
-    [category, C] = useState(""),
     [focus, F] = useState(false),
     [weather, T] = useState("Manual simulation"),
     [error, E] = useState(""),
@@ -132,20 +140,31 @@ function App() {
       .catch(() => E("Model unavailable"));
     return () => removeEventListener("scroll", onScroll);
   }, []);
-  const q = new URLSearchParams({ scenario, vehicle });
+  const home = path === "/";
+  // The bundled sample corridors only tell the home page story; every module works on the planned route.
   useEffect(() => {
-    let active = true;
-    get("segments?" + q)
-      .then((r) => { if (active) { U(r); E(""); } })
-      .catch(() => E("Cannot load segments. Check the API and database."));
-    return () => { active = false; };
+    if (!home || sample.length) return;
+    get("segments").then(U).catch(() => E("Cannot load the sample data. Check the API."));
+  }, [home]);
+  const short = (p: Place) => p.name.split(",")[0].trim();
+  async function planRoute(a: Place, b: Place, posted: number) {
+    setPlanning(true); setPlanErr("");
+    try {
+      const name = short(a) + " → " + short(b);
+      const r = await get("route", { start: [a.lon, a.lat], end: [b.lon, b.lat], scenario, vehicle, posted, name });
+      const p: Planned = { ...r, from: a.name, to: b.name, name, posted, a, b };
+      setPlan(p); saveRoute(p); I(""); F(false); B("");
+    } catch (e: any) {
+      setPlanErr(String(e?.message || "").includes("422") ? "That trip is too long or outside India. Pick a trip under 400 km." : "Could not plan this route. Check the places and your connection.");
+    } finally { setPlanning(false); }
+  }
+  // Advisory speeds depend on weather and vehicle: re-plan when they change.
+  useEffect(() => {
+    if (plan?.a && plan.b && (plan.scenario !== scenario || plan.vehicle !== vehicle)) planRoute(plan.a, plan.b, plan.posted || 80);
   }, [scenario, vehicle]);
-  const roads = Array.from(new Set<string>(data.map((x) => x.road)));
-  const current = road || data.find((x) => x.id === id)?.road || roads[0];
-  const rows = useMemo(
-    () => data.filter((x) => x.road === current && (!band || x.band === band) && (!category || x.road_class === category)),
-    [data, current, band, category],
-  );
+  const data = plan?.segments || [];
+  const current = plan?.name || "";
+  const rows = useMemo(() => data.filter((x) => !band || x.band === band), [data, band]);
   const sorted = [...rows].sort((a, b) => b.score - a.score);
   const x = rows.find((x) => x.id === id) || sorted[0];
   const pick = (k) => { I(k); F(true); go("/authority/segments/" + k); };
@@ -154,8 +173,7 @@ function App() {
       {values.map((k) => <option key={k} value={k}>{k || title}</option>)}
     </select>
   );
-  const home = path === "/",
-    about = path === "/about",
+  const about = path === "/about",
     camera = path === "/camera",
     driver = path.startsWith("/driver"),
     ml = path.startsWith("/intelligence"),
@@ -169,7 +187,7 @@ function App() {
   const head = HEADS[camera ? "camera" : driver ? "driver" : ml ? "intelligence" : report ? "reports" : interventions ? "interventions" : "authority"];
   const map = x && (
     <Suspense fallback={<div className="map" aria-busy="true" />}>
-      <RoadMap rows={rows} selected={x} pick={pick} focus={focus} />
+      <RoadMap rows={rows} selected={x} pick={pick} focus={focus} tiles />
     </Suspense>
   );
   const table = (
@@ -179,7 +197,7 @@ function App() {
         <button key={r.id} onClick={() => pick(r.id)}>
           <span>{i + 1}. {r.id}</span>
           <span className={"band " + r.band}>{r.score} {r.band}</span>
-          <span>ML · {r.prediction.label}</span>
+          <span>R {r.radius === 10000 ? "∞" : Math.round(r.radius) + " m"}</span>
           <span>{r.actions[0]}</span>
         </button>
       ))}
@@ -196,10 +214,10 @@ function App() {
       ))}
     </>
   );
-  const spots = [...rows].sort((a, b) => a.distance - b.distance).slice(0, 5);
+  const spots = [...rows].sort((a, b) => a.radius - b.radius).slice(0, 5);
 
   let body: React.ReactNode;
-  if (home) body = <Home rows={data} go={go} />;
+  if (home) body = <Home rows={sample} go={go} />;
   else if (about) body = <About go={go} />;
   else
     body = (
@@ -215,15 +233,14 @@ function App() {
           {error && <p role="alert" className="notice">{error}</p>}
           {camera ? (
             <Suspense fallback={<p aria-busy="true">Loading camera…</p>}><Camera /></Suspense>
-          ) : !data.length ? (
-            <p aria-busy="true">Loading corridor data…</p>
           ) : (
             <>
-              <div className="notice"><TriangleAlert size={16} aria-hidden="true" style={{ flex: "none" }} /> Research demo · Road attributes and black spots are simulated. Follow posted signs and actual conditions. Do not use for driving.</div>
+              <Planner key={plan?.name || "none"} plan={plan} busy={planning} err={planErr} onPlan={planRoute} />
+              {planning && <p aria-busy="true">Planning the route and scoring every 100 m…</p>}
+              {plan && <>
+              <div className="notice"><TriangleAlert size={16} aria-hidden="true" style={{ flex: "none" }} /> Research demo · Risk comes from real OpenStreetMap road geometry; the posted limit is assumed and other road attributes are unknown. Follow posted signs and actual conditions.</div>
               <div className="toolbar">
                 <MapPin size={18} aria-hidden="true" />
-                {select("Corridor", current, roads, (v) => { O(v); I(""); F(false); T("Manual simulation"); B(""); C(""); })}
-                {select("All classes", category, ["", "Rural", "State highway"], C)}
                 {select("All risk", band, ["", "Green", "Amber", "Red"], B)}
                 <CloudRain size={19} aria-hidden="true" />
                 {select("Weather", scenario, ["Dry day", "Wet day", "Dry night", "Wet night"], (v) => { W(v); T("Manual simulation"); })}
@@ -231,7 +248,8 @@ function App() {
                 <button
                   onClick={async () => {
                     try {
-                      const r = await get("weather/current?road=" + encodeURIComponent(current));
+                      const [lon, lat] = plan.geometry.coordinates[0];
+                      const r = await get("weather/current?" + new URLSearchParams({ lon: String(lon), lat: String(lat) }));
                       W(r.scenario);
                       T(r.source + " · " + r.values.rain + " mm");
                     } catch { T("Unavailable"); }
@@ -240,31 +258,29 @@ function App() {
                 <small>{weather}</small>
               </div>
               {!x ? (
-                <p>No segments match. Clear a filter.</p>
+                <p>No segments match. Clear the risk filter.</p>
               ) : driver ? (
                 <>
                 <div className="grid2">
-                  <Driver key={x.id + vehicle + scenario} row={x} rows={data} vehicle={vehicle} scenario={scenario} />
+                  <Driver key={x.id + vehicle + scenario} row={x} rows={data} vehicle={vehicle} scenario={scenario} matching={false} />
                   {map}
                 </div>
-                <Suspense fallback={<p aria-busy="true">Loading route guidance…</p>}>
-                  <RouteGuide scenario={scenario} vehicle={vehicle} />
-                </Suspense>
+                <RouteGuide plan={plan} />
                 </>
               ) : report ? (
                 <>
                   <section className="panel">
-                    <label>Corridor summary</label>
+                    <label>Route summary</label>
                     <h2>{current}</h2>
-                    <p>{current} · {rows.length} segments · {scenario} · {vehicle}</p>
+                    <p>{(plan.distance / 1000).toFixed(1)} km · {rows.length} segments{band ? " (" + band + ")" : ""} · {scenario} · {vehicle} · limit {plan.posted} km/h assumed</p>
                     {distribution}
                     <div className="downloads">
                       {[["csv", "Spreadsheet-ready rows"], ["geojson", "For QGIS or any web map"], ["pdf", "Printable list for site visits"]].map(([k, d]) => (
                         <div className="download-card" key={k}>
                           <h3>{k.toUpperCase()}</h3>
                           <p>{d}</p>
-                          <a className="download" download={"segments." + k}
-                            href={"/api/v1/reports/export/" + k + "?" + new URLSearchParams({ road: current, band, category, scenario, vehicle })}>
+                          <a className="download" download={"route." + k}
+                            href={"/api/v1/route/export/" + k + "?" + new URLSearchParams({ start: plan.a!.lon + "," + plan.a!.lat, end: plan.b!.lon + "," + plan.b!.lat, scenario, vehicle, posted: String(plan.posted || 80), band, name: current })}>
                             <Download size={16} aria-hidden="true" /> {k.toUpperCase()}
                           </a>
                         </div>
@@ -296,7 +312,7 @@ function App() {
                       ["Segments", rows.length],
                       ...counts,
                       ["Mean risk", (rows.reduce((s, r) => s + r.score, 0) / rows.length).toFixed(1)],
-                      ["ML critical", rows.filter((r) => r.prediction.label === "Critical").length],
+                      ["Hairpins", rows.filter((r) => r.severity === "Hairpin").length],
                     ].map(([k, v]) => (
                       <div key={k}>{k}<strong style={{ color: colors[k] }}>{v}</strong></div>
                     ))}
@@ -304,12 +320,12 @@ function App() {
                   <div className="grid2">
                     <div>
                       <div className="heading">
-                        <h2>Risk map <small> / Pune district</small></h2>
+                        <h2>Risk map <small> / {current}</small></h2>
                         <button onClick={() => F(false)}><LocateFixed size={15} aria-hidden="true" /> Fit route</button>
                       </div>
                       {map}
                       <div className="heading" style={{ marginTop: 14 }}>
-                        <small style={{ color: "var(--on-night-3)" }}>Highest individual score · {[...data].sort((a, b) => b.score - a.score)[0].road}</small>
+                        <small style={{ color: "var(--on-night-3)" }}>Ranked by score, highest first</small>
                         <button onClick={() => go(interventions ? "/authority/dashboard" : "/authority/interventions")}>
                           {interventions ? "Top 10" : "All interventions"} ↗
                         </button>
@@ -321,11 +337,11 @@ function App() {
                           {distribution}
                         </section>
                         <section className="panel span2">
-                          <label>Nearest simulated black spots</label>
+                          <label>Tightest bends</label>
                           {spots.map((r) => (
                             <div className="spot" key={r.id}>
-                              <span><b>{r.id}</b> · {r.severity}</span>
-                              <span>{r.distance} m · <span className={"band " + r.band}>{r.score}</span></span>
+                              <span><b>{r.id}</b> · {r.direction ? r.direction + " " : ""}{r.severity}</span>
+                              <span>R {Math.round(r.radius)} m · {(r.start / 1000).toFixed(1)} km · <span className={"band " + r.band}>{r.score}</span></span>
                             </div>
                           ))}
                         </section>
@@ -335,6 +351,7 @@ function App() {
                   </div>
                 </>
               )}
+              </>}
             </>
           )}
         </main>
@@ -367,7 +384,7 @@ function App() {
         <div className="wrap">
           <div className="big">Divya<br /><span className="fire-text">Drishti</span></div>
           <p>
-            © OpenStreetMap contributors · Cached OSRM geometry · Simulated road attributes and black spots · Synthetic ML
+            © OpenStreetMap contributors · Routes via OSRM · Place search via Nominatim · Sample corridor attributes simulated · Synthetic ML
             <br />Prototype only. Follow posted limits, signs and actual conditions. Do not use for driving. <a href="/docs">API reference ↗</a>
           </p>
         </div>

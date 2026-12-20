@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState, Suspense, lazy } from "react";
-import { Navigation, LocateFixed, CornerUpLeft, CornerUpRight, ArrowUp, Play, Pause, RotateCcw, Satellite, Volume2, Gauge } from "lucide-react";
+import { Navigation, LocateFixed, Pencil, CornerUpLeft, CornerUpRight, ArrowUp, Play, Pause, RotateCcw, Satellite, Volume2, Gauge } from "lucide-react";
 import { get } from "./Driver";
 import { advise, approach, speak, Advice } from "./assist";
 import { line, along } from "./geo";
 import { Planned, saveRoute, loadRoute, curvesOf, useGps, useYaw, askMotion, turning } from "./sensors";
 
 const RoadMap = lazy(() => import("./Map").then((m) => ({ default: m.RoadMap })));
-type Place = { name: string; lon: number; lat: number };
+export type Place = { name: string; lon: number; lat: number };
 
 function PlaceInput({ label, value, onPick, locate }: { label: string; value: Place | null; onPick: (p: Place) => void; locate?: boolean }) {
   const [q, setQ] = useState(value?.name || "");
@@ -79,14 +79,48 @@ function PlaceInput({ label, value, onPick, locate }: { label: string; value: Pl
 const Arrow = ({ dir, size = 34 }: { dir?: string | null; size?: number }) =>
   dir === "Left" ? <CornerUpLeft size={size} aria-hidden="true" /> : dir === "Right" ? <CornerUpRight size={size} aria-hidden="true" /> : <ArrowUp size={size} aria-hidden="true" />;
 
-export function RouteGuide({ scenario, vehicle }: { scenario: string; vehicle: string }) {
-  const saved = useMemo(loadRoute, []);
-  const [from, setFrom] = useState<Place | null>(saved?.from ? { name: saved.from, lon: saved.geometry.coordinates[0][0], lat: saved.geometry.coordinates[0][1] } : null);
-  const [to, setTo] = useState<Place | null>(saved?.to ? { name: saved.to, ...(([lon, lat]) => ({ lon, lat }))(saved.geometry.coordinates[saved.geometry.coordinates.length - 1]) } : null);
-  const [posted, setPosted] = useState(80);
-  const [plan, setPlan] = useState<Planned | null>(saved);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+/** Start, destination and assumed limit for the active route, shared by every module page. */
+export function Planner({ plan, busy, err, onPlan }: { plan: Planned | null; busy: boolean; err: string; onPlan: (a: Place, b: Place, posted: number) => void }) {
+  const [edit, setEdit] = useState(!plan);
+  const [from, setFrom] = useState<Place | null>(plan?.a || null);
+  const [to, setTo] = useState<Place | null>(plan?.b || null);
+  const [posted, setPosted] = useState(plan?.posted || 80);
+  const [miss, setMiss] = useState("");
+  const was = useRef(busy);
+  // Collapse back to the summary once a new plan arrives.
+  useEffect(() => { if (was.current && !busy && !err && plan) setEdit(false); was.current = busy; }, [busy, err, plan]);
+  if (plan && !edit)
+    return (
+      <div className="route-bar">
+        <Navigation size={17} aria-hidden="true" />
+        <span><b>{plan.name}</b> · {(plan.distance / 1000).toFixed(1)} km · {plan.summary.curves} curves · limit {plan.posted} km/h (assumed)</span>
+        <button onClick={() => setEdit(true)}><Pencil size={15} aria-hidden="true" /> Change route</button>
+      </div>
+    );
+  return (
+    <section className="panel route-guide" aria-labelledby="pl-title">
+      <label>Route · Indian roads · OpenStreetMap</label>
+      <h2 id="pl-title">{plan ? "Change the route" : "Plan a route to analyse"}</h2>
+      <p>Choose any start and destination in India (up to 400 km). Real road geometry from OpenStreetMap via OSRM is split into 100 m segments; curve radius, risk and advisory speeds are computed for that route. The posted limit is an assumption you set.</p>
+      <form className="planner" onSubmit={(e) => { e.preventDefault(); if (!from || !to) return setMiss("Choose a start and a destination."); setMiss(""); onPlan(from, to, posted); }}>
+        <PlaceInput label="From" value={from} onPick={setFrom} locate />
+        <PlaceInput label="To" value={to} onPick={setTo} />
+        <div className="place">
+          <label htmlFor="rg-posted">Assumed limit</label>
+          <select id="rg-posted" value={posted} onChange={(e) => setPosted(+e.target.value)}>
+            {[50, 60, 80, 100].map((v) => <option key={v} value={v}>{v} km/h</option>)}
+          </select>
+        </div>
+        <button className="gold" disabled={busy}><Navigation size={17} aria-hidden="true" /> {busy ? "Planning…" : "Plan route"}</button>
+      </form>
+      {(miss || err) && <p role="alert" className="notice">{miss || err}</p>}
+      {plan && <button onClick={() => setEdit(false)}>Keep {plan.name}</button>}
+    </section>
+  );
+}
+
+export function RouteGuide({ plan }: { plan: Planned }) {
+  const posted = plan.posted || 80;
   const [mode, setMode] = useState<"idle" | "sim" | "gps">("idle");
   const [cruise, setCruise] = useState(70);
   const [auto, setAuto] = useState(true);
@@ -97,25 +131,13 @@ export function RouteGuide({ scenario, vehicle }: { scenario: string; vehicle: s
   const [adv, setAdv] = useState<Advice | null>(null);
   const [picked, setPicked] = useState("");
 
-  const route = useMemo(() => (plan ? line(plan.geometry.coordinates) : null), [plan]);
+  const route = useMemo(() => line(plan.geometry.coordinates), [plan]);
   const curves = useMemo(() => curvesOf(plan), [plan]);
   const gps = useGps(mode === "gps", route);
   const { yaw, ok: gyro } = useYaw(mode === "gps");
 
-  async function run(a = from, b = to) {
-    if (!a || !b) return setErr("Choose a start and a destination.");
-    setBusy(true); setErr(""); setMode("idle");
-    try {
-      const r = await get("route", { start: [a.lon, a.lat], end: [b.lon, b.lat], scenario, vehicle, posted });
-      const p = { ...r, from: a.name, to: b.name };
-      setPlan(p); saveRoute(p); setPos(0); setSpd(0); setAdv(null); setPicked("");
-    } catch (e: any) {
-      setErr(String(e?.message || "").includes("422") ? "That trip is too long or outside India. Pick a trip under 400 km." : "Could not plan this route. Check the places and your connection.");
-    } finally { setBusy(false); }
-  }
-  // Re-plan when the scenario, vehicle or assumed limit changes, so advisory speeds stay correct.
-  const first = useRef(true);
-  useEffect(() => { if (first.current) { first.current = false; return; } if (plan && from && to) run(); }, [scenario, vehicle, posted]);
+  // A new plan (or new weather/vehicle) restarts guidance from the start of the route.
+  useEffect(() => { setMode("idle"); setPos(0); setSpd(0); setAdv(null); setPicked(""); }, [plan]);
 
   // Simulation loop (state in refs, rendered ~5x per second).
   const sim = useRef({ pos: 0, spd: 0 });
@@ -161,21 +183,8 @@ export function RouteGuide({ scenario, vehicle }: { scenario: string; vehicle: s
 
   return (
     <section className="panel route-guide" aria-labelledby="rg-title">
-      <label>Route guidance · Indian roads · OpenStreetMap</label>
-      <h2 id="rg-title">Plan any route. Know every curve.</h2>
-      <p>Real road geometry from OpenStreetMap via OSRM, split into 100 m segments. Curve radius and advisory speeds are computed; the posted limit is an assumption you set.</p>
-      <form className="planner" onSubmit={(e) => { e.preventDefault(); run(); }}>
-        <PlaceInput label="From" value={from} onPick={setFrom} locate />
-        <PlaceInput label="To" value={to} onPick={setTo} />
-        <div className="place">
-          <label htmlFor="rg-posted">Assumed limit</label>
-          <select id="rg-posted" value={posted} onChange={(e) => setPosted(+e.target.value)}>
-            {[50, 60, 80, 100].map((v) => <option key={v} value={v}>{v} km/h</option>)}
-          </select>
-        </div>
-        <button className="gold" disabled={busy}><Navigation size={17} aria-hidden="true" /> {busy ? "Planning…" : "Plan route"}</button>
-      </form>
-      {err && <p role="alert" className="notice">{err}</p>}
+      <label>Route guidance · {plan.name}</label>
+      <h2 id="rg-title">Know every curve before you reach it.</h2>
       {plan && route && (
         <>
           <div className="route-stats">
@@ -185,7 +194,7 @@ export function RouteGuide({ scenario, vehicle }: { scenario: string; vehicle: s
             <div>Hairpins &amp; tight turns<strong>{plan.summary.hairpins}</strong></div>
             <div>Tightest<strong>{Math.round(plan.summary.tightest)} m</strong></div>
           </div>
-          <small className="muted">{plan.from} → {plan.to} · {plan.scenario} · {plan.vehicle} · {plan.source}. In towns, sharp junction turns count as tight turns.</small>
+          <small className="muted">{plan.name} · {plan.scenario} · {plan.vehicle} · {plan.source}. In towns, sharp junction turns count as tight turns.</small>
           <div className="route-grid">
             <div className="route-map">
               <Suspense fallback={<div className="map" aria-busy="true" />}>

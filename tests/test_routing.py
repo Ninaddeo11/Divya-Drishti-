@@ -60,3 +60,21 @@ def test_apex_inside_segment_and_small_kinks_have_no_direction():
         assert r["start"] <= r["apex_at"] <= r["start"] + r["length"] + 0.5
         if r["deflection"] < 5:
             assert r["direction"] is None
+
+
+def test_route_rows_and_export(monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    import backend.routing as rt
+
+    line = [[73.80 + i * 0.0005, 18.40 + (i * 0.0005) ** 1.5] for i in range(60)]
+    monkeypatch.setattr(rt, "_osrm", lambda a, b: dict(distance=3000, duration=200, geometry=dict(type="LineString", coordinates=line)))
+    c = TestClient(app)
+    r = c.post("/api/v1/route", json=dict(start=[73.8, 18.4], end=[73.83, 18.41], name="A to B")).json()
+    x = r["segments"][0]
+    assert x["road"] == "A to B" and x["actions"] and x["prediction"] is None and "curve" in x["components"]
+    q = "start=73.8,18.4&end=73.83,18.41&name=A%20to%20B"
+    assert c.get("/api/v1/route/export/csv?" + q).text.startswith("id,")
+    assert len(c.get("/api/v1/route/export/geojson?" + q).json()["features"]) == len(r["segments"])
+    assert c.get("/api/v1/route/export/pdf?" + q).content[:4] == b"%PDF"
+    assert c.get("/api/v1/route/export/csv?start=0,0&end=1,1").status_code == 422
