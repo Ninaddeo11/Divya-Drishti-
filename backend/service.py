@@ -7,13 +7,16 @@ from ml.training.generate_synthetic_data import attributes
 from ml.training.feature_engineering import features, CLASSES, encode
 
 
+ROOT = Path(__file__).resolve().parents[1]
+
+
 def read(path):
-    return json.loads(Path(path).read_text())
+    return json.loads((ROOT / path).read_text(encoding="utf-8"))
 
 
 meta = read("ml/outputs/model_metadata.json")
 model = xgb.Booster(params={"nthread": 2})
-model.load_model("ml/models/model.json")
+model.load_model(ROOT / "ml/models/model.json")
 
 
 def predict(rows):

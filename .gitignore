@@ -10,3 +10,4 @@ dist/
 *.zip
 .work/
 .ruff_cache/
+.vercel/

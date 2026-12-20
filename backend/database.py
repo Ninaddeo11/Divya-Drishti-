@@ -60,6 +60,10 @@ def seed():
 
 
 def load():
+    if os.getenv("DIVYA_BUNDLED") == "1":
+        path = Path(__file__).resolve().parents[1] / "data/sample_segments.geojson"
+        features = json.loads(path.read_text(encoding="utf-8"))["features"]
+        return [dict(f["properties"], geometry=f["geometry"]) for f in features]
     with closing(connect()) as db:
         return [
             json.loads(x[0])

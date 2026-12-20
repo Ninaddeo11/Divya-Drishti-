@@ -4,6 +4,11 @@ import sys
 
 root = Path(__file__).resolve().parents[1]
 paths = [
+    "api",
+    "vercel.json",
+    ".python-version",
+    ".vercelignore",
+    "requirements-dev.txt",
     "backend",
     "data",
     "docs",

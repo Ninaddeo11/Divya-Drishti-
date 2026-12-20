@@ -12,6 +12,8 @@ Select a Pune corridor in Authority, inspect a coloured segment and switch to th
 OSRM geometry becomes directed 100 m segments. Local UTM coordinates support three-point curvature estimates. The prototype starts with sqrt(127 R (e + f)), e = 0.05, dry f = 0.30 and wet f = 0.15. It applies a 0.95 comfort factor, downhill and vehicle reductions, a 20 km/h floor and a final posted cap. All limits here are simulated. The six engineering weights are 35% curvature, 10% slope, 10% road, 15% exposure, 20% black-spot proximity and 10% environment. XGBoost predicts a separate synthetic class. A warning combines 2.5 s reaction time, braking at 2.5 m/s² adjusted for downhill grade and a 20 m buffer. SQLite or PostGIS feeds FastAPI and a React map.
 
 ## Setup and run
+For Vercel, import the repository root with the **Other** preset and keep the configuration from vercel.json. No database or environment variables are required for the bundled demo. See [Vercel deployment and checks](docs/VERCEL.md).
+
 Use Python 3.14 via uv, Node 24 and npm, and Chrome with WebGL2. Extract into a writable folder. Run in the repository root. No key or environment file is needed for SQLite. The setup scripts install dependencies, replace the dedicated demo database and build the frontend.
 
 Windows PowerShell
@@ -29,7 +31,7 @@ sh scripts/setup.sh
 Open http://127.0.0.1:8000 and /docs on the same host. For separate frontend development run npm --prefix frontend run dev with the API running. Use the following individual commands to reproduce training or tests. Stop the server before retraining, then restart it. On Linux replace .venv/Scripts/python with .venv/bin/python.
 ```powershell
 uv venv --python 3.14 --allow-existing
-uv pip install -r requirements.txt
+uv pip install -r requirements-dev.txt
 .venv/Scripts/python -m ml.training.train_model
 .venv/Scripts/python -m backend.database
 npm --prefix frontend ci

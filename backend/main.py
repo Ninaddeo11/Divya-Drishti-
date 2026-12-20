@@ -1,4 +1,4 @@
-import io, csv, json, httpx, logging
+import io, csv, json, httpx, logging, os
 from pathlib import Path
 from typing import Literal
 from fastapi import FastAPI, APIRouter, Depends, HTTPException, Response
@@ -276,7 +276,7 @@ def pdf(data=Depends(rows)):
 
 
 app.include_router(api)
-if Path("frontend/dist/assets").exists():
+if os.getenv("DIVYA_BUNDLED") != "1" and Path("frontend/dist/assets").exists():
 
     @app.get("/context.json")
     def context():

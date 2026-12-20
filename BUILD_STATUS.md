@@ -26,3 +26,4 @@ See docs/LIMITATIONS.md. Docker engine unavailable. PostgreSQL, Linux and Docker
 Idea, PoC, README, ZIP, video and pitch prepared for repository distribution. The 91.6-second recording has captions and no narration. The original proposal and actual team roster were unavailable. Verify those, the current portal rules and the public links before submission. No Drive upload or hackathon submission.
 Camera extension verified in Chrome with recorded highway footage and a virtual camera. Car warning and stream shutdown passed. Physical camera untested.
 Expanded camera display to 80 model classes. Lite0 and Lite2 passed the virtual camera category check. Dashcam warning and camera shutdown rechecked.
+Vercel preparation on 20 December 2026. Production frontend build passed. All 30 tests passed separately in SQLite and bundled modes. Local API and static asset smoke checks passed. Linux wheels resolved for Python 3.14. A hosted Vercel deployment has not been verified.

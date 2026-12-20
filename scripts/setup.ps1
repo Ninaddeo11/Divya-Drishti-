@@ -2,7 +2,7 @@ $ErrorActionPreference="Stop"
 Set-Location "$PSScriptRoot/.."
 uv venv --python 3.14 --allow-existing
 if ($LASTEXITCODE) {throw "Environment setup failed"}
-uv pip install -r requirements.txt
+uv pip install -r requirements-dev.txt
 if ($LASTEXITCODE) {throw "Dependency installation failed"}
 .venv/Scripts/python -m backend.database
 if ($LASTEXITCODE) {throw "Seeding failed"}
