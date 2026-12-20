@@ -5,12 +5,16 @@ import type { Curve } from "./assist";
 export type Planned = {
   distance: number; duration: number; geometry: { coordinates: number[][] };
   segments: any[]; summary: any; source: string; scenario: string; vehicle: string;
-  from?: string; to?: string;
+  from?: string; to?: string; name?: string; posted?: number;
+  a?: { name: string; lon: number; lat: number }; b?: { name: string; lon: number; lat: number };
 };
 
 const KEY = "dd-route";
 export const saveRoute = (r: Planned) => { try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {} };
-export const loadRoute = (): Planned | null => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } };
+/** Saved plans from older versions lack endpoints and review actions: drop them. */
+export const loadRoute = (): Planned | null => {
+  try { const r = JSON.parse(localStorage.getItem(KEY) || "null"); return r?.a && r?.b && r.segments?.[0]?.actions ? r : null; } catch { return null; }
+};
 
 /** Curves worth guiding on: radius under 500 m, placed at the bend's apex (tightest point). */
 export const curvesOf = (r: Planned | null): Curve[] =>

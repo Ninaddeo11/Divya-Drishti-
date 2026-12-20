@@ -13,7 +13,7 @@ export async function get(path: string, body?: any) {
   if (!r.ok) throw Error("Request failed " + r.status);
   return r.json();
 }
-export function Driver({ row, rows, vehicle, scenario }) {
+export function Driver({ row, rows, vehicle, scenario, matching = true }) {
   const [speed, S] = useState(75),
     [distance, D] = useState(240),
     [run, R] = useState(false),
@@ -215,23 +215,29 @@ export function Driver({ row, rows, vehicle, scenario }) {
         <option value="hi-IN">हिन्दी</option>
         <option value="mr-IN">मराठी</option>
       </select>
-      <p>
-        GPS sends coordinates to this server for matching while active. Voice
-        depends on device support.
-      </p>
-      <button
-        onClick={() => {
-          R(false);
-          A({});
-          H(row.id);
-          G(!gps);
-          T(gps ? "Simulation · GPS off" : "Locating…");
-          D(240);
-          S(75);
-        }}
-      >
-        {gps ? "Stop GPS" : "Allow GPS matching"}
-      </button>
+      {matching ? (
+        <>
+          <p>
+            GPS sends coordinates to this server for matching while active. Voice
+            depends on device support.
+          </p>
+          <button
+            onClick={() => {
+              R(false);
+              A({});
+              H(row.id);
+              G(!gps);
+              T(gps ? "Simulation · GPS off" : "Locating…");
+              D(240);
+              S(75);
+            }}
+          >
+            {gps ? "Stop GPS" : "Allow GPS matching"}
+          </button>
+        </>
+      ) : (
+        <p>For live GPS on this route use “Guide with GPS” in route guidance below. Voice depends on device support.</p>
+      )}
     </section>
   );
 }

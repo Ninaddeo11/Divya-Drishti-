@@ -76,6 +76,7 @@ class Plan(BaseModel):
     scenario: Scenario = "Wet night"
     vehicle: Vehicle = "Car"
     posted: int = Field(default=80, ge=20, le=120)
+    name: str = Field(default="Planned route", max_length=200)
 
     @field_validator("start", "end")
     @classmethod
@@ -85,7 +86,18 @@ class Plan(BaseModel):
         return p
 
 
-def assess_route(geometry, scenario="Wet night", vehicle="Car", posted=80):
+def review(r):
+    """Engineering review from curve radius alone (other road attributes are unknown)."""
+    if r < 100:
+        return ["Review geometry, chevrons and rumble strips", "Check sight distance and run-off space"]
+    if r < 200:
+        return ["Check chevrons and advisory speed signs", "Verify sight distance"]
+    if r < 500:
+        return ["Verify curve warning sign and sight distance"]
+    return ["Routine inspection"]
+
+
+def assess_route(geometry, scenario="Wet night", vehicle="Car", posted=80, name="Planned route"):
     wet = scenario.startswith("Wet")
     out = []
     for i, s in enumerate(segments(geometry["coordinates"])):
@@ -111,14 +123,19 @@ def assess_route(geometry, scenario="Wet night", vehicle="Car", posted=80):
                 posted=posted,
                 score=curve,
                 band=band(curve),
+                components=dict(curve=curve),
+                actions=review(r),
+                road=name,
+                road_class="Unknown",
+                grade=0,
+                prediction=None,
                 geometry=s["geometry"],
             )
         )
     return out
 
 
-@router.post("")
-def plan(q: Plan):
+def _route(q: Plan):
     try:
         route = _osrm(tuple(round(v, 6) for v in q.start), tuple(round(v, 6) for v in q.end))
     except httpx.HTTPError:
@@ -127,7 +144,12 @@ def plan(q: Plan):
         raise HTTPException(404, str(e))
     if route["distance"] > MAX_KM * 1000:
         raise HTTPException(422, f"Route is longer than {MAX_KM} km. Pick a shorter trip.")
-    rows = assess_route(route["geometry"], q.scenario, q.vehicle, q.posted)
+    return route, assess_route(route["geometry"], q.scenario, q.vehicle, q.posted, q.name)
+
+
+@router.post("")
+def plan(q: Plan):
+    route, rows = _route(q)
     curves = [x for x in rows if x["radius"] < 500]
     return dict(
         distance=round(route["distance"]),
@@ -145,6 +167,33 @@ def plan(q: Plan):
         scenario=q.scenario,
         vehicle=q.vehicle,
     )
+
+
+@router.get("/export/{kind}")
+def export(
+    kind: Literal["csv", "geojson", "pdf"],
+    start: str,
+    end: str,
+    scenario: Scenario = "Wet night",
+    vehicle: Vehicle = "Car",
+    posted: int = Query(80, ge=20, le=120),
+    band: Literal["", "Red", "Amber", "Green"] = "",
+    name: str = Query("Planned route", max_length=200),
+):
+    """Reports for a planned route: same rows as the planner, recomputed from cached OSRM geometry."""
+    from backend.reports import as_csv, as_geojson, as_pdf
+
+    try:
+        q = Plan(start=tuple(map(float, start.split(","))), end=tuple(map(float, end.split(","))),
+                 scenario=scenario, vehicle=vehicle, posted=posted, name=name)
+    except Exception:
+        raise HTTPException(422, "start and end must be lon,lat inside India")
+    rows = [x for x in _route(q)[1] if not band or x["band"] == band]
+    if kind == "geojson":
+        return as_geojson(rows)
+    if kind == "csv":
+        return as_csv(rows)
+    return as_pdf(rows, "Divya Drishti   /   " + name[:60] + "   /   geometry only")
 
 
 class Ahead(BaseModel):

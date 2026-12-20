@@ -1,15 +1,15 @@
-import io, csv, json, httpx, logging, os
+import httpx, logging, os
 from pathlib import Path
 from typing import Literal
-from fastapi import FastAPI, APIRouter, Depends, HTTPException, Response
+from fastapi import FastAPI, APIRouter, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from reportlab.pdfgen.canvas import Canvas
-from backend.service import analyse, geo, meta, read
+from backend.service import analyse, meta, read
 from backend.core.engine import warning, speed, SCENARIOS
 from backend.routing import router as routing
+from backend.reports import as_csv, as_geojson, as_pdf
 from shapely.geometry import LineString, Point
 from shapely import transform
 from pyproj import Transformer
@@ -192,11 +192,12 @@ def scenario(q: Choice):
 
 
 @api.get("/weather/current")
-def weather(road: str = ""):
-    data = rows(road=road)
-    if not data:
-        raise HTTPException(404)
-    lon, lat = data[0]["geometry"]["coordinates"][0]
+def weather(road: str = "", lon: float | None = None, lat: float | None = None):
+    if lon is None or lat is None:
+        data = rows(road=road)
+        if not data:
+            raise HTTPException(404)
+        lon, lat = data[0]["geometry"]["coordinates"][0]
     try:
         r = (
             httpx.get(
@@ -224,56 +225,17 @@ def weather(road: str = ""):
 @api.get("/risk-map")
 @api.get("/reports/export/geojson")
 def risk_map(data=Depends(rows)):
-    return geo(data)
+    return as_geojson(data)
 
 
 @api.get("/reports/export/csv")
 def export(data=Depends(rows)):
-    s = io.StringIO()
-    if data:
-        w = csv.DictWriter(s, fieldnames=list(data[0]))
-        w.writeheader()
-        for x in data:
-            w.writerow(
-                {
-                    k: json.dumps(v)
-                    if isinstance(v, (dict, list))
-                    else (
-                        "'" + v
-                        if isinstance(v, str) and v.startswith(("=", "+", "-", "@"))
-                        else v
-                    )
-                    for k, v in x.items()
-                }
-            )
-    return Response(s.getvalue(), media_type="text/csv")
+    return as_csv(data)
 
 
 @api.get("/reports/export/pdf")
 def pdf(data=Depends(rows)):
-    s = io.BytesIO()
-    c = Canvas(s)
-    for i, x in enumerate(data):
-        if i % 22 == 0:
-            if i:
-                c.showPage()
-            c.setFont("Helvetica-Bold", 15)
-            c.drawString(32, 800, "Divya Drishti   /   Synthetic scenarios   /   DD-1")
-            c.setFont("Helvetica", 10)
-            c.drawString(
-                32,
-                775,
-                "Segment    Corridor    Radius (m)    Dry / Wet (km/h)    Score    Band    ML proxy    |    Preliminary review",
-            )
-        y = 747 - i % 22 * 32
-        c.drawString(
-            32,
-            y,
-            f"{x['id']}    {x['road']}    {x['radius']}    {x['dry']} / {x['wet']}    {x['score']}    {x['band']}    {x['prediction']['label']}",
-        )
-        c.drawString(50, y - 12, x["actions"][0])
-    c.save()
-    return Response(s.getvalue(), media_type="application/pdf")
+    return as_pdf(data)
 
 
 api.include_router(routing)
