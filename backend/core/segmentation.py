@@ -36,6 +36,19 @@ def segments(coords, size=100):
     def sample(s):
         return radius(point(s - 20), point(s), point(s + 20))
 
+    def heading(a, b):
+        return degrees(atan2(b[0] - a[0], b[1] - a[1])) % 360
+
+    def turn(s):
+        """Total heading change across a bend: 30 m chords before and after it, at
+        several offsets so a wide hairpin is covered. Long chords ignore map-point noise."""
+        return max(
+            abs((heading(point(s - w - 30), point(s - w)) - heading(point(s + w), point(s + w + 30)) + 180) % 360 - 180)
+            for w in (30, 60, 90)
+        )
+
+    last_hairpin = -1e9
+
     for start in range(0, int(line.length) + 1, size):
         end = min(start + size, line.length)
         if end <= start:
@@ -45,7 +58,7 @@ def segments(coords, size=100):
             for t in range(start, int(end) + 1, 5)
         )
         a, b, c = point(s - 20), point(s), point(s + 20)
-        angle = lambda a, b: degrees(atan2(b[0] - a[0], b[1] - a[1])) % 360
+        angle = heading
         severity = next(
             label
             for threshold, label in [
@@ -58,6 +71,14 @@ def segments(coords, size=100):
             ]
             if r < threshold
         )
+        # A tight radius alone is not a hairpin: map-point kinks, S-bends and junction
+        # turns read tight too. A hairpin turns back on itself (>= 120 degrees), and one
+        # hairpin spanning two segments is counted once.
+        if severity == "Hairpin":
+            if turn(s) >= 120 and s - last_hairpin > 150:
+                last_hairpin = s
+            else:
+                severity = "Severe"
         yield dict(
             start=start,
             length=round(end - start, 2),

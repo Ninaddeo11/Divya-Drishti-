@@ -5,7 +5,7 @@ import "./camera.css";
 import { labels } from "./labels";
 import { Tracker, Track, Det } from "./vision/tracker";
 import { lanes, resetLanes, Lanes } from "./vision/lanes";
-import { advise, speak, Hazard, Advice } from "./assist";
+import { advise, speak, Hazard, Advice, bendName } from "./assist";
 import { line } from "./geo";
 import { loadRoute, curvesOf, useGps, useYaw, askMotion, turning } from "./sensors";
 import { Sos } from "./Sos";
@@ -282,7 +282,7 @@ export function Camera() {
                   <div className="dh-curve">
                     <Arrow dir={nextCurve?.direction || turn?.direction} />
                     <span>
-                      {nextCurve ? (nextCurve.direction || "") + " " + (nextCurve.severity || "curve").toLowerCase() + " in " + Math.round(nextCurve.distance) + " m · R " + Math.round(nextCurve.radius) + " m" : ""}
+                      {nextCurve ? (nextCurve.direction || "") + " " + bendName(nextCurve.severity).toLowerCase() + " in " + Math.round(nextCurve.distance) + " m · R " + Math.round(nextCurve.radius) + " m" : ""}
                       {turn ? (nextCurve ? " · " : "") + "Turning " + turn.direction.toLowerCase() + " now · R≈" + turn.radius + " m" : ""}
                     </span>
                   </div>

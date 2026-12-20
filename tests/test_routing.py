@@ -78,3 +78,27 @@ def test_route_rows_and_export(monkeypatch):
     assert len(c.get("/api/v1/route/export/geojson?" + q).json()["features"]) == len(r["segments"])
     assert c.get("/api/v1/route/export/pdf?" + q).content[:4] == b"%PDF"
     assert c.get("/api/v1/route/export/csv?start=0,0&end=1,1").status_code == 422
+
+
+def _lonlat(xy):
+    # Local metres to lon/lat near 73.8E, 18.5N (good enough for these synthetic shapes).
+    return [(73.8 + x / 105_600, 18.5 + y / 110_650) for x, y in xy]
+
+
+def test_hairpin_needs_a_real_turnback():
+    from math import cos, sin, pi
+    from backend.core.segmentation import segments
+
+    up = [(0, y) for y in range(0, 301, 10)]
+    bend = [(15 - 15 * cos(a * pi / 18), 300 + 15 * sin(a * pi / 18)) for a in range(1, 18)]
+    down = [(30, y) for y in range(300, -1, -10)]
+    hairpin = [s["severity"] for s in segments(_lonlat(up + bend + down))]
+    assert hairpin.count("Hairpin") == 1
+
+    corner = [(0, y) for y in range(0, 301, 10)] + [(x, 300) for x in range(10, 301, 10)]
+    rows = list(segments(_lonlat(corner)))
+    assert "Hairpin" not in [s["severity"] for s in rows]
+    assert min(s["radius"] for s in rows) < 100  # still flagged as a tight turn
+
+    wiggle = [((3 if i % 2 else -3), y) for i, y in enumerate(range(0, 601, 12))]
+    assert "Hairpin" not in [s["severity"] for s in segments(_lonlat(wiggle))]

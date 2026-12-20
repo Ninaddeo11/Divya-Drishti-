@@ -16,6 +16,9 @@ export function warning(current: number, target: number, distance: number, grade
   return { level, lookahead: limit };
 }
 
+/** "Hairpin", or "Severe bend" / "Sharp bend" / ... from a segment's severity. */
+export const bendName = (severity?: string) => (!severity ? "Bend" : severity === "Hairpin" ? "Hairpin" : severity + " bend");
+
 export type Curve = { id: string; at: number; advice: number; radius: number; direction?: string | null; severity?: string };
 export type Hazard = { kind: "object" | "traffic" | "incident"; ttc?: number; label: string } | null;
 
@@ -52,7 +55,7 @@ export function advise(current: number, cruise: number, position: number, curves
   if (!pick || pick.allowed >= cruise)
     return { target: cruise, action: current < cruise - 3 ? "Resume" : "Maintain", level: "Clear", reason: "Road clear" };
   const target = Math.round(Math.min(cruise, pick.allowed));
-  const label = (pick.direction ? pick.direction + " " : "") + (pick.severity || "curve").toLowerCase();
+  const label = (pick.direction ? pick.direction + " " : "") + bendName(pick.severity).toLowerCase();
   if (pick.distance <= 0) return { target, action: "Maintain", level: "Advisory", reason: "In " + label + " · hold " + pick.advice + " km/h", curve: pick };
   const w = warning(current, pick.advice, pick.distance);
   const over = current - target;

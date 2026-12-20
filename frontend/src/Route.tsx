@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, Suspense, lazy } from "react";
 import { Navigation, LocateFixed, Pencil, CornerUpLeft, CornerUpRight, ArrowUp, Play, Pause, RotateCcw, Satellite, Volume2, Gauge } from "lucide-react";
 import { get } from "./Driver";
-import { advise, approach, speak, Advice } from "./assist";
+import { advise, approach, speak, Advice, bendName } from "./assist";
 import { line, along } from "./geo";
 import { Planned, saveRoute, loadRoute, curvesOf, useGps, useYaw, askMotion, turning } from "./sensors";
 
@@ -191,10 +191,10 @@ export function RouteGuide({ plan }: { plan: Planned }) {
             <div>Distance<strong>{(plan.distance / 1000).toFixed(1)} km</strong></div>
             <div>Drive time<strong>{Math.round(plan.duration / 60)} min</strong></div>
             <div>Curves &lt; 500 m<strong>{plan.summary.curves}</strong></div>
-            <div>Hairpins &amp; tight turns<strong>{plan.summary.hairpins}</strong></div>
+            <div>Hairpins<strong>{plan.summary.hairpins}</strong></div>
             <div>Tightest<strong>{Math.round(plan.summary.tightest)} m</strong></div>
           </div>
-          <small className="muted">{plan.name} · {plan.scenario} · {plan.vehicle} · {plan.source}. In towns, sharp junction turns count as tight turns.</small>
+          <small className="muted">{plan.name} · {plan.scenario} · {plan.vehicle} · {plan.source}. A hairpin is a tight bend that turns back on itself (120° or more).</small>
           <div className="route-grid">
             <div className="route-map">
               <Suspense fallback={<div className="map" aria-busy="true" />}>
@@ -214,7 +214,7 @@ export function RouteGuide({ plan }: { plan: Planned }) {
               {adv?.curve && mode !== "idle" && (
                 <div className="next-curve">
                   <Arrow dir={adv.curve.direction} />
-                  <div><b>{adv.curve.direction || ""} {adv.curve.severity} · {Math.round(adv.curve.distance)} m</b><span>Radius {Math.round(adv.curve.radius)} m · advisory {adv.curve.advice} km/h</span></div>
+                  <div><b>{adv.curve.direction || ""} {bendName(adv.curve.severity).toLowerCase()} · {Math.round(adv.curve.distance)} m</b><span>Radius {Math.round(adv.curve.radius)} m · advisory {adv.curve.advice} km/h</span></div>
                 </div>
               )}
               {mode === "gps" && (
@@ -247,7 +247,7 @@ export function RouteGuide({ plan }: { plan: Planned }) {
               <button key={c.id} className="ahead-row" onClick={() => setPicked(c.id)}>
                 <Arrow dir={c.direction} size={20} />
                 <span>{Math.max(0, Math.round(c.at - pos))} m</span>
-                <span>{c.direction || ""} {c.severity}</span>
+                <span>{c.direction || ""} {bendName(c.severity).toLowerCase()}</span>
                 <span>R {Math.round(c.radius)} m</span>
                 <b>{c.advice} km/h</b>
               </button>
