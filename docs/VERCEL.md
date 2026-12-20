@@ -1,9 +1,17 @@
 # Deploy Divya Drishti to Vercel
 
-1. Import the GitHub repository into Vercel. Select the repository root (.) and the Other preset. Leave the dashboard build and output overrides disabled.
-2. Use Node 24.x. The repository selects Python 3.14. The installer runs npm ci in frontend, builds Vite into frontend/dist and exposes FastAPI from api/index.py.
+1. Import the repository as one [Vercel Services](https://vercel.com/docs/services) project at the repository root. Remove any project-wide framework, build, install or output overrides from a previous deployment.
+2. Use Node 24.x and Python 3.14. The app service loads api.index:app. The frontend service builds Vite from frontend/ using its own package lock.
 3. No secrets, database URL, migration or seed job are needed. Open a preview first. From the repository run `python scripts/verify_vercel.py https://your-preview-host` with the runtime requirements installed. Protected previews may require authenticated browser access.
 4. In a browser, reload /authority/dashboard and /driver/advisor directly. Check the map, run an approach and download a report. On /camera use Play dashcam demo. Test camera permissions over HTTPS only when parked. Keep the research disclaimer visible.
+
+## Routing and local checks
+
+The app service owns /api and descendants, /docs and descendants, /redoc and /openapi.json. The original path reaches FastAPI, including /api/v1. The frontend receives other paths. Its local rewrite supports SPA navigation. A missing API endpoint must return a JSON 404.
+
+Browser requests and downloads use relative URLs. There is no server-side service caller and therefore no runtime binding. Never expose a private service URL in a VITE_ variable. PostGIS belongs to the separate local Compose setup. Open-Meteo is external.
+
+With Python dependencies available and npm ci completed under frontend, run `vercel dev --local` from the root. In another terminal run `python scripts/verify_vercel.py http://localhost:3000`, adjusting the origin to the CLI output. Only the separate `npm --prefix frontend run dev:standalone` command proxies API requests to the local Python server on port 8000.
 
 ## Runtime
 

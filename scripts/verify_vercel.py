@@ -20,6 +20,9 @@ def check(client, hosted):
         if fmt == "pdf":
             assert result.content.startswith(b"%PDF")
     if hosted:
+        assert "ReDoc" in client.get("/redoc").raise_for_status().text
+        missing = client.get("/api/v1/does-not-exist")
+        assert missing.status_code == 404 and missing.json()["detail"] == "Not Found"
         for route in ("/", "/camera", "/authority/dashboard", "/driver/advisor", "/intelligence/model"):
             assert 'id="root"' in client.get(route).raise_for_status().text
         assert client.get("/context.json").json()["type"] == "FeatureCollection"
