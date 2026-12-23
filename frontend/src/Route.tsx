@@ -3,6 +3,7 @@ import { Navigation, LocateFixed, Pencil, CornerUpLeft, CornerUpRight, ArrowUp, 
 import { get } from "./Driver";
 import { advise, approach, speak, Advice, bendName } from "./assist";
 import { line, along } from "./geo";
+import { Sos } from "./Sos";
 import { Planned, saveRoute, loadRoute, curvesOf, useGps, useYaw, askMotion, turning } from "./sensors";
 
 const RoadMap = lazy(() => import("./Map").then((m) => ({ default: m.RoadMap })));
@@ -233,6 +234,8 @@ export function RouteGuide({ plan }: { plan: Planned }) {
                   <Satellite size={16} aria-hidden="true" /> {mode === "gps" ? "Stop GPS" : "Guide with GPS"}
                 </button>
                 <button aria-pressed={voice} onClick={() => setVoice(!voice)}><Volume2 size={16} aria-hidden="true" /> Voice {voice ? "on" : "off"}</button>
+                {/* Emergency: hold for 1.5 s; crash detection only while actually driving with GPS. */}
+                <Sos crashDetect={mode === "gps"} />
               </div>
               <div className="hud-settings">
                 <label className="switch"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> <Gauge size={15} aria-hidden="true" /> Auto speed assist (simulated car)</label>

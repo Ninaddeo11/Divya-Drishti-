@@ -1,0 +1,13 @@
+/* SOS button and emergency sheet (camera drive mode and route guidance). */
+.sos-btn { position: relative; background: #c4161c; color: #fff; border: 0; font-weight: 800; letter-spacing: 0.08em; min-height: 50px; padding: 12px 22px; box-shadow: 0 10px 30px -8px #c4161c; touch-action: none; user-select: none; }
+.sos-btn::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; background: conic-gradient(#fff var(--hold, 0deg), transparent 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); pointer-events: none; }
+.sos-sheet { position: fixed; inset: 0; z-index: 200; background: #000b; display: grid; place-items: center; padding: 16px; }
+.sos-card { position: relative; width: min(460px, 100%); background: var(--night-2); color: var(--ivory); border: 2px solid #c4161c; border-radius: 24px; padding: 24px; }
+.sos-card h2 { font-size: 2.2rem; color: #ff8a7a; margin: 0 0 8px; }
+.sos-card p { color: var(--on-night-2); }
+.sos-x { position: absolute; top: 12px; right: 12px; min-height: 40px; padding: 8px; border-color: var(--night-line); }
+.sos-actions { display: grid; gap: 10px; margin: 16px 0; }
+.sos-actions .btn, .sos-actions button { width: 100%; border-color: var(--night-line); color: var(--ivory); }
+.sos-call { background: #c4161c; border-color: #c4161c !important; }
+.sos-contact { display: grid; gap: 6px; font-size: 0.82rem; color: var(--on-night-3); }
+.sos-contact input { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--night-line); background: var(--night-3); color: var(--ivory); padding: 0 14px; font: 500 1rem var(--body); }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Siren, Phone, MessageSquare, Share2, X } from "lucide-react";
+import "./sos.css";
 
 const KEY = "dd-sos-contact";
 const SPIKE = 4 * 9.81; // m/s², sudden deceleration typical of an impact (heuristic)

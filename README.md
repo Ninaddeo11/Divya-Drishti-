@@ -2,11 +2,11 @@
 See the Danger Before It Happens.
 
 ## Theme and problem
-Road Infrastructure and Speed Management. A rural highway sign gives limited guidance about the next bend in rain or darkness. Drivers need time to respond. Road authorities need evidence for inspections.
+Theme: Safer Speeds on Rural Roads and Highways. A rural highway sign gives limited guidance about the next bend in rain or darkness. Drivers need time to respond. Road authorities need evidence for inspections.
 
 ## Solution overview
 Open http://127.0.0.1:8000/camera and choose Play dashcam demo, Open video or Start camera. Test parked with camera permission on localhost or HTTPS. See docs/CAMERA.md.
-Select a Pune corridor in Authority, inspect a coloured segment and switch to the driver simulator. Use Intelligence to examine the classifier and Reports to download the filtered inventory. This is a research demonstration only. Follow posted limits, signs and actual conditions.
+Plan a route anywhere in India in Authority, inspect a coloured segment and switch to Driver to simulate the drive. Use Intelligence to see how a bend is judged and Reports to download the route as CSV, GeoJSON or PDF. This is a research demonstration only. Follow posted limits, signs and actual conditions.
 
 ## How it works
 OSRM geometry becomes directed 100 m segments. Local UTM coordinates support three-point curvature estimates. The prototype starts with sqrt(127 R (e + f)), e = 0.05, dry f = 0.30 and wet f = 0.15. It applies a 0.95 comfort factor, downhill and vehicle reductions, a 20 km/h floor and a final posted cap. All limits here are simulated. The six engineering weights are 35% curvature, 10% slope, 10% road, 15% exposure, 20% black-spot proximity and 10% environment. XGBoost predicts a separate synthetic class. A warning combines 2.5 s reaction time, braking at 2.5 m/s² adjusted for downhill grade and a 20 m buffer. SQLite or PostGIS feeds FastAPI and a React map.

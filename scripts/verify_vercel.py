@@ -23,10 +23,11 @@ def check(client, hosted):
         assert "ReDoc" in client.get("/redoc").raise_for_status().text
         missing = client.get("/api/v1/does-not-exist")
         assert missing.status_code == 404 and missing.json()["detail"] == "Not Found"
-        for route in ("/", "/camera", "/authority/dashboard", "/driver/advisor", "/intelligence/model"):
+        for route in ("/", "/about", "/camera", "/authority/dashboard", "/driver/advisor", "/intelligence/model"):
             assert 'id="root"' in client.get(route).raise_for_status().text
         assert client.get("/context.json").json()["type"] == "FeatureCollection"
-        for asset in ("road.tflite", "detail.tflite", "drive.mp4", "vision_wasm_internal.wasm"):
+        assert "javascript" in client.get("/sw.js").raise_for_status().headers["content-type"]
+        for asset in ("road.tflite", "detail.tflite", "drive.mp4", "vision_wasm_internal.wasm", "yolo11n.onnx", "yolo11s.onnx"):
             with client.stream("GET", "/assets/vision/" + asset) as response:
                 response.raise_for_status()
                 assert "text/html" not in response.headers["content-type"]

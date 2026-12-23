@@ -8,13 +8,13 @@ const CHAPTERS: [string, string, string, React.ReactNode][] = [
   ["02", "Why existing approaches fall short", "Signs are static. Conditions are not.",
     <>Fixed signs cannot change with rain or darkness, and surveys reach a long rural network slowly. Engineers need a defensible order in which to inspect bends; drivers need the warning a few seconds before the curve, not after.</>],
   ["03", "Divya Drishti’s approach", "One centreline. One calculation. Every view.",
-    <>We measure each 100 m of real road geometry, compute a physics-based safe speed for dry and wet conditions, score six risk factors and add an explainable ML opinion. The authority dashboard and the driver’s warning share the same answer for the same bend.</>],
+    <>For any route you plan in India, we measure each 100 m of real road geometry and compute a physics-based safe speed for dry and wet conditions. On the bundled sample roads we also score six risk factors and add an explainable ML opinion. The authority dashboard and the driver’s warning share the same answer for the same bend.</>],
   ["04", "The technology", "Transparent first, intelligent second.",
     <ul className="pill-list">
       {["OSRM + OpenStreetMap geometry", "Shapely & pyproj curvature", "√(127·R·(e+f)) advisory speed", "Six-factor risk score", "XGBoost + TreeSHAP", "FastAPI", "React + MapLibre", "On-device MediaPipe vision", "Web Speech voice: EN · HI · MR"].map((t) => <li key={t}>{t}</li>)}
     </ul>],
   ["05", "Potential impact", "Earlier inspections. Earlier warnings.",
-    <>If validated, a ranked list would send limited survey time to the sharpest, darkest, wettest bends first, and drivers would be warned while there is still room to slow down. These are expected benefits, not measured results: the prototype uses simulated road attributes and synthetic ML labels, and a district pilot with official records is the next step.</>],
+    <>If validated, a ranked list would send limited survey time to the sharpest, darkest, wettest bends first, and drivers would be warned while there is still room to slow down. These are expected benefits, not measured results: the prototype assumes road attributes such as banking and friction, uses synthetic ML labels, and a district pilot with official records is the next step.</>],
 ];
 
 export function About({ go }: { go: (p: string) => void }) {
@@ -54,7 +54,7 @@ export function About({ go }: { go: (p: string) => void }) {
       <section className="sec maroon cta-sec">
         <div className="wrap">
           <h2>Honest about <span className="fire-text">what’s real.</span></h2>
-          <p className="lead" style={{ margin: "0 auto 28px" }}>Only the road geometry is observed. Road attributes, posted limits and black spots are simulated; ML labels are synthetic. No crash outcomes or field trial yet. Do not use for driving.</p>
+          <p className="lead" style={{ margin: "0 auto 28px" }}>Only the road geometry is observed. Posted limits and road attributes are assumed, the sample roads’ attributes are simulated, and ML labels are synthetic. No crash outcomes or field trial yet. Do not use for driving.</p>
           <div className="ctas">
             <Magnetic className="btn-fire" onClick={() => go("/authority/dashboard")}>Open the command centre <ArrowUpRight size={18} /></Magnetic>
             <a className="btn btn-line" href="/docs">API reference</a>
