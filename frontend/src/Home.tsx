@@ -164,7 +164,7 @@ export function Home({ rows, go }: { rows: any[]; go: (p: string) => void }) {
           <span className="kicker">Key capabilities</span>
           <h2 style={{ maxWidth: "16ch" }}>Six ways to <span className="fire-text">see the road ahead.</span></h2>
           <div className="cards" style={{ marginTop: 40 }}>
-            <Card go={go} to="/authority/dashboard" icon={LayoutDashboard} title="Command centre" text="Risk map, dangerous segments, simulated black-spot proximity and ranked review actions." />
+            <Card go={go} to="/authority/dashboard" icon={LayoutDashboard} title="Command centre" text="Risk map, tightest bends and ranked review actions for any route you plan in India." />
             <Card go={go} to="/driver/advisor" icon={Gauge} title="Driver advisor" text="Simulate an approach and watch the warning escalate from Advisory to Critical, with voice." />
             <Card go={go} to="/camera" icon={Camera} title="Road camera" text="On-device object detection on a dashcam sample or your camera. No frames leave the browser." />
             <Card go={go} to="/intelligence/model" icon={BrainCircuit} title="Intelligence engine" text="XGBoost proxy risk with the reasons behind each prediction. Trained on synthetic labels." />

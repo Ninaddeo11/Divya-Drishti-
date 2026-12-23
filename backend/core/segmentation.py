@@ -1,8 +1,8 @@
 from math import dist, atan2, degrees, isfinite
 from statistics import median
+import numpy as np
 from shapely.geometry import LineString, mapping
 from shapely import transform
-from shapely.ops import substring
 from pyproj import Transformer
 
 
@@ -30,8 +30,24 @@ def segments(coords, size=100):
     if line.length < 1:
         raise ValueError("Degenerate road")
 
+    # Every whole metre along the line, computed once: bends are sampled hundreds of
+    # thousands of times on long routes, and one batch is far faster than many lookups.
+    xy = np.asarray(line.coords)[:, :2]
+    cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(xy, axis=0).T))])
+
+    def at(d):
+        return np.column_stack([np.interp(d, cum, xy[:, 0]), np.interp(d, cum, xy[:, 1])])
+
+    marks = at(np.append(np.arange(0, line.length), line.length))
+    last = len(marks) - 1
+
+    def piece(a, b):
+        """The line between two distances (same result as shapely's substring)."""
+        inner = xy[(cum > a) & (cum < b)]
+        return LineString(np.vstack([at([a]), inner, at([b])]))
+
     def point(s):
-        return line.interpolate(max(0, s)).coords[0]
+        return tuple(marks[min(last, max(0, round(s)))])
 
     def sample(s):
         return radius(point(s - 20), point(s), point(s + 20))
@@ -88,5 +104,5 @@ def segments(coords, size=100):
             deflection=round(abs((angle(a, b) - angle(b, c) + 180) % 360 - 180), 1),
             apex_at=round(s, 1),
             event=[inverse(*p) for p in (a, b, c)] if r < 10000 else None,
-            geometry=mapping(transform(substring(line, start, end), inverse, interleaved=False)),
+            geometry=mapping(transform(piece(start, end), inverse, interleaved=False)),
         )
